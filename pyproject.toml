@@ -1,0 +1,14 @@
+[project]
+name = "erp-migration"
+version = "0.1.0"
+description = "SQL Account ERP to Azure Data Lake Parquet and Databricks"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "azure-identity>=1.27.1",
+    "azure-storage-file-datalake>=12.26.1",
+    "databricks-connect>=18.1.2",
+    "keyring>=25.7.0",
+    "pyarrow>=26.0.1",
+    "requests>=2.34.2",
+]

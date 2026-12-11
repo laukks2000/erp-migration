@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>{const t=localStorage.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}</script>
+<title>ERP sync</title>
+<style>
+:root{
+  --bg:#eef0ee; --panel:rgb(255 255 255/.6); --glass:rgb(255 255 255/.5); --edge:rgb(255 255 255/.75); --pop:rgb(255 255 255/.9); --fg:#17181a; --mut:#62666d; --line:rgb(30 40 40/.12); --line2:rgb(30 40 40/.26);
+  --acc:#0f6b5c; --acc-fg:#fff; --acc-soft:#e3f1ee;
+  --ok:#157347; --warn:#9a6700; --bad:#b42318;
+  --log-bg:rgb(255 255 255/.55); --shadow:0 1px 2px rgb(20 20 20/.06),0 8px 24px -8px rgb(20 20 20/.14);
+  --r:8px; --ease:cubic-bezier(.22,1,.36,1);
+}
+[data-theme=dark]{
+  --bg:#0b0d0e; --panel:rgb(34 38 40/.6); --glass:rgb(26 30 32/.5); --edge:rgb(255 255 255/.14); --pop:rgb(24 27 29/.92); --fg:#ecedee; --mut:#9a9fa6; --line:rgb(255 255 255/.1); --line2:rgb(255 255 255/.24);
+  --acc:#43b8a2; --acc-fg:#07211c; --acc-soft:#16302b;
+  --ok:#4cc38a; --warn:#e3b341; --bad:#ff7b72; --log-bg:rgb(8 9 10/.55);
+  --shadow:0 1px 2px rgb(0 0 0/.4),0 12px 28px -8px rgb(0 0 0/.6);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"tnum"}
+body{min-height:100vh}
+body::before{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
+  background:radial-gradient(38vmax 38vmax at 12% 8%,rgb(15 150 125/.42),transparent 62%),
+             radial-gradient(34vmax 34vmax at 88% 18%,rgb(255 160 80/.38),transparent 62%),
+             radial-gradient(44vmax 44vmax at 62% 98%,rgb(80 130 255/.34),transparent 62%);
+  animation:drift 40s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(-3%,2%,0) scale(1.08) rotate(2deg)}}
+::selection{background:var(--acc);color:var(--acc-fg)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+header{max-width:1120px;margin:0 auto;padding:28px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+h1{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.sub{color:var(--mut);margin:2px 0 0}
+.status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;color:var(--mut);font-size:13px}
+.top{display:flex;align-items:center;gap:10px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--line2)}
+.status[data-s=running]{color:var(--fg)}
+.status[data-s=running] i{background:var(--acc);animation:pulse 1.2s ease-in-out infinite}
+.status[data-s=ok] i{background:var(--ok)} .status[data-s=bad] i{background:var(--bad)}
+@keyframes pulse{50%{opacity:.3}}
+
+main{max-width:1120px;margin:0 auto;padding:16px 24px 56px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,480px) minmax(0,1fr)}}
+
+.glass,form,.logbox,.status{
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);
+  border:1px solid var(--edge);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.55),inset 0 -1px 0 rgb(0 0 0/.04),var(--shadow)}
+form,.logbox{border-radius:18px}
+form{padding:4px 22px 22px}
+section{padding:20px 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h2{font-size:14px;font-weight:650;margin:0 0 12px}
+.field{display:block;margin:0 0 14px}
+.field:last-child{margin-bottom:0}
+.lab{display:block;font-weight:500;margin-bottom:5px}
+.hint{display:block;color:var(--mut);font-size:12.5px;margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.grid2 .field{margin:0}
+
+input:not([type=checkbox]),select{width:100%;height:36px;padding:0 11px;background:var(--panel);color:inherit;border:1px solid var(--line2);border-radius:var(--r);font:inherit;transition:border-color .15s}
+input:not([type=checkbox]):hover,select:hover{border-color:var(--mut)}
+input::placeholder{color:var(--mut);opacity:.8}
+input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--acc);flex:none}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;gap:3px}
+.seg label{margin:0;cursor:pointer;position:relative}
+.seg input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.seg span{display:block;padding:7px 10px;text-align:center;border-radius:7px;color:var(--mut);font-weight:500;transition:background .15s,color .15s}
+.seg small{display:block;font-weight:400;font-size:12px}
+.seg input:checked+span{background:var(--pop);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.12),0 0 0 1px var(--line)}
+.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
+
+.combo{position:relative}
+.trigger{width:100%;height:auto;min-height:38px;padding:6px 11px;display:flex;align-items:center;gap:8px;background:var(--panel);color:inherit;border:1px solid var(--line2);border-radius:var(--r);font:inherit;text-align:left;cursor:pointer}
+.trigger:hover{border-color:var(--mut)}
+.trigger[aria-expanded=true]{border-color:var(--acc)}
+.trigger .val{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
+.trigger .ph{color:var(--mut)}
+.trigger>svg{color:var(--mut);transition:transform .2s var(--ease)}
+.trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
+.chip{display:inline-flex;align-items:center;max-width:100%;padding:1px 8px;border-radius:5px;background:var(--acc-soft);color:var(--acc);font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:var(--pop);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);transform-origin:top;animation:in .16s var(--ease)}
+.pop[hidden]{display:none}
+@keyframes in{from{opacity:0;transform:translateY(-4px) scale(.99)}}
+.pop-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line)}
+.search{position:relative;flex:1}
+.search svg{position:absolute;left:10px;top:10px;color:var(--mut);pointer-events:none}
+.search input{padding-left:32px;height:34px}
+.link{background:none;border:0;padding:4px 6px;color:var(--acc);font:inherit;font-weight:500;cursor:pointer;border-radius:5px}
+.link:hover{background:var(--acc-soft)}
+.list{max-height:288px;overflow:auto;padding:4px 0;overscroll-behavior:contain}
+.grp{padding:8px 12px 4px;font-size:12.5px;font-weight:600;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.opt{display:flex;align-items:center;gap:10px;padding:6px 12px;cursor:pointer}
+.opt:hover{background:var(--bg)}
+.opt:has(input:checked){background:var(--acc-soft)}
+.empty{padding:18px 12px;color:var(--mut);text-align:center}
+.pop-foot{padding:8px 12px;border-top:1px solid var(--line);color:var(--mut);font-size:12.5px}
+
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;position:relative}
+.dates .trigger{height:38px}
+.dates .trigger>svg:first-child,.dates .trigger[aria-expanded=true]>svg:first-child{transform:none;color:var(--mut)}
+.dates .trigger .val{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal{position:absolute;z-index:20;top:calc(100% + 6px);width:248px;max-width:100%;padding:10px;border-radius:14px;font-size:13px;background:var(--pop);border:1px solid var(--line2);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);box-shadow:var(--shadow);animation:in .16s var(--ease)}
+.cal[hidden]{display:none}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-head b{font-size:13px;font-weight:650}
+.cal-nav{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--fg);cursor:pointer;transition:background .15s}
+.cal-nav:hover{background:var(--acc-soft)}
+.cal-nav.prev svg{transform:scaleX(-1)}
+.cal-dow,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.cal-dow span{text-align:center;font-size:11.5px;color:var(--mut);padding:2px 0}
+.cal-grid button,.cal-grid i{height:30px}
+.cal-grid button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:13px;padding:0;border-radius:50%;cursor:pointer;position:relative;transition:background .12s}
+.cal-grid button:hover{background:var(--acc-soft)}
+.cal-grid button.today{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.cal-grid button.mid{background:var(--acc-soft);border-radius:0}
+.cal-grid button.sel{background:var(--acc);color:var(--acc-fg);font-weight:600;border-radius:50%}
+.cal-foot{display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pill{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,border-color .15s}
+.pill:hover{background:var(--bg);border-color:var(--mut)}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer}
+.check input{margin-top:3px}
+
+details{padding:16px 0 0}
+summary{cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;list-style:none;border-radius:6px;width:max-content}
+summary::-webkit-details-marker{display:none}
+summary svg{transition:transform .2s var(--ease);color:var(--mut)}
+details[open] summary svg{transform:rotate(90deg)}
+details>div{padding-top:16px}
+details h3{font-size:13px;margin:18px 0 10px;color:var(--mut);font-weight:600}
+details h3:first-child{margin-top:0}
+
+.actions{padding-top:20px;display:grid;gap:12px}
+.summary{margin:0;color:var(--mut)}
+.summary b{color:var(--fg);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{height:38px;padding:0 18px;border-radius:var(--r);border:1px solid var(--line2);background:var(--panel);color:var(--fg);font:inherit;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background .15s,transform .1s}
+.btn:hover:not(:disabled){background:var(--bg)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn{box-shadow:inset 0 1px 0 rgb(255 255 255/.5)}
+.btn.primary{background:linear-gradient(rgb(255 255 255/.28),rgb(255 255 255/0) 60%),var(--acc);border-color:var(--acc);color:var(--acc-fg);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 6px 16px -6px var(--acc)}
+.btn.danger:not(:disabled){background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.quit{height:32px;padding:0 12px;font-weight:500}
+.btn.quit.armed{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.primary:hover:not(:disabled){background:linear-gradient(rgb(255 255 255/.28),rgb(255 255 255/0) 60%),var(--acc);filter:brightness(1.08)}
+.btn.danger:hover:not(:disabled){background:var(--bad);filter:brightness(1.1)}
+.btn:disabled{opacity:.45;cursor:default}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+form[data-job=databricks] [data-j=erp_sync],form[data-job=erp_sync] [data-j=databricks]{display:none}
+.confirm{padding:12px 0;display:grid;gap:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.confirm[hidden]{display:none}
+.err{margin:0;color:var(--bad);min-height:0}
+.err:empty{display:none}
+
+.logcol{position:relative;min-height:420px}  /* the box is taken out of flow, so a long log can never stretch the page: this column is as tall as the form */
+.logbox{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column}
+.loghead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.loghead h2{margin:0}
+pre{margin:0;padding:14px 16px;flex:1;overflow:auto;background:var(--log-bg);font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;min-height:0}
+pre .l-step{font-weight:650;color:var(--fg)}
+pre .l-ok{color:var(--ok)} pre .l-warn{color:var(--warn)} pre .l-bad{color:var(--bad);font-weight:600}
+pre .l-dim{color:var(--mut)}
+.blank{flex:1;min-height:0;display:grid;place-content:center;gap:6px;text-align:center;color:var(--mut);padding:32px;background:var(--log-bg)}
+.blank b{color:var(--fg);font-weight:600}
+.blank[hidden],pre[hidden]{display:none}
+
+.bye{position:fixed;inset:0;z-index:50;display:grid;place-content:center;text-align:center;gap:6px;padding:24px;color:var(--fg);background:var(--glass);-webkit-backdrop-filter:blur(40px) saturate(1.5);backdrop-filter:blur(40px) saturate(1.5)}
+.bye[hidden]{display:none}.bye b{font-size:18px}.bye span{color:var(--mut)}
+@media(max-width:560px){header{flex-wrap:wrap}.grid2,.dates{grid-template-columns:1fr}form{padding:2px 16px 18px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 16 16"><path d="M8 2v6"/><path d="M4.8 4.2a5.5 5.5 0 1 0 6.4 0"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></symbol>
+</svg>
+
+<header>
+  <div>
+    <h1>ERP sync</h1>
+    <p class="sub">SQL Account to Azure Data Lake</p>
+  </div>
+  <div class="top"><div class="status" id="status" data-s="idle" role="status"><i></i><span>Idle</span></div>
+    <button type="button" class="btn quit" id="theme" aria-label="Switch to dark mode"><svg><use href="#i-moon"/></svg></button>
+    <button type="button" class="btn quit" id="quit"><svg><use href="#i-power"/></svg><span>Quit</span></button></div>
+</header>
+
+<div class="bye" id="bye" hidden role="alert"><b>App closed</b><span>The sync app has stopped. You can close this tab.</span></div>
+<main>
+<form id="f" autocomplete="off" novalidate data-job="erp_sync">
+
+  <section>
+    <h2>Task</h2>
+    <div class="seg" role="radiogroup" aria-label="Task">
+      <label><input type="radio" name="job" value="erp_sync" checked><span>ERP to Azure<small>Pull from SQL Account</small></span></label>
+      <label><input type="radio" name="job" value="databricks"><span>Azure to Databricks<small>Push erp_raw tables</small></span></label>
+    </div>
+  </section>
+
+  <section data-j="erp_sync">
+    <h2>Mode</h2>
+    <div class="seg" role="radiogroup" aria-label="Mode">
+      <label><input type="radio" name="mode" value="check"><span>Check<small>Test access only</small></span></label>
+      <label><input type="radio" name="mode" value="sync"><span>Sync<small>Copy data</small></span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tables</h2>
+    <div class="combo" id="combo">
+      <button type="button" class="trigger" id="trig" aria-haspopup="listbox" aria-expanded="false" aria-controls="pop">
+        <span class="val" id="val"></span>
+        <svg><use href="#i-chev"/></svg>
+      </button>
+      <div class="pop" id="pop" hidden>
+        <div class="pop-top">
+          <div class="search"><svg><use href="#i-search"/></svg><input type="search" id="q" placeholder="Search tables" aria-label="Search tables"></div>
+          <button type="button" class="link" id="all">Select all</button>
+          <button type="button" class="link" id="none">Clear</button>
+        </div>
+        <div class="list" id="list" role="group" aria-label="Tables"></div>
+        <div class="pop-foot" id="foot"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-j="erp_sync">
+    <h2>Period</h2>
+    <div class="dates">
+      <div class="field"><span class="lab" id="fromL">From</span>
+        <input type="hidden" name="date_from" id="from">
+        <button type="button" class="trigger" id="fromBtn" data-w="from" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="fromL fromBtn"><svg><use href="#i-cal"/></svg><span class="val"></span></button></div>
+      <div class="field"><span class="lab" id="toL">To</span>
+        <input type="hidden" name="date_to" id="to">
+        <button type="button" class="trigger" id="toBtn" data-w="to" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="toL toBtn"><svg><use href="#i-cal"/></svg><span class="val"></span></button></div>
+      <div class="cal" id="cal" hidden role="dialog" aria-label="Choose a date">
+        <div class="cal-head">
+          <button type="button" class="cal-nav prev" id="prev" aria-label="Previous month"><svg><use href="#i-right"/></svg></button>
+          <b id="calTitle" aria-live="polite"></b>
+          <button type="button" class="cal-nav" id="next" aria-label="Next month"><svg><use href="#i-right"/></svg></button>
+        </div>
+        <div class="cal-dow" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-foot"><button type="button" class="link" id="calToday">Today</button><button type="button" class="link" id="calClear">Clear</button></div>
+      </div>
+    </div>
+    <div class="presets" role="group" aria-label="Quick periods">
+      <button type="button" class="pill" data-p="yesterday">Yesterday</button>
+      <button type="button" class="pill" data-p="7">Last 7 days</button>
+      <button type="button" class="pill" data-p="month">This month</button>
+      <button type="button" class="pill" data-p="full">Full history</button>
+    </div>
+    <span class="hint" id="phint"></span>
+    <label class="check"><input type="checkbox" name="full_refresh"><span>Re-fetch everything in the period<span class="hint">Even records that have not changed. Slower.</span></span></label>
+  </section>
+
+  <section>
+    <details>
+      <summary><svg><use href="#i-right"/></svg>Advanced</summary>
+      <div data-j="databricks">
+        <h3>Databricks</h3>
+        <div class="grid2">
+          <label class="field"><span class="lab">Catalog</span><input name="catalog"></label>
+          <label class="field"><span class="lab">Schema</span><input name="schema"></label>
+        </div>
+        <label class="field" style="margin-top:14px"><span class="lab">Workspace host</span><input name="host"></label>
+        <label class="field"><span class="lab">Source folder</span><input name="source"><span class="hint">Top-level erp_raw files only. The firebird, backup and staging folders are skipped.</span></label>
+      </div>
+      <div data-j="erp_sync">
+        <h3>Speed and limits</h3>
+        <div class="grid2">
+          <label class="field"><span class="lab">ERP connections</span><input type="number" name="max_workers" min="1"><span class="hint">ERP allows 26, shared with staff</span></label>
+          <label class="field"><span class="lab">Save every</span><input type="number" name="chunk_size" min="1"><span class="hint">records</span></label>
+          <label class="field"><span class="lab">Pause per request</span><input type="number" name="pause_seconds" min="0"><span class="hint">seconds</span></label>
+          <label class="field"><span class="lab">Wait on limit</span><input type="number" name="limit_wait_minutes" min="0"><span class="hint">minutes, 0 = stop</span></label>
+          <label class="field"><span class="lab">Re-check recent lines</span><input type="number" name="recheck_days" min="0"><span class="hint">days, 1 ERP call per order</span></label>
+          <label class="field"><span class="lab">Delete guard</span><input type="number" name="delete_guard_pct" min="0" max="100"><span class="hint">% of records the ERP must return</span></label>
+        </div>
+        <label class="field" style="margin-top:14px"><span class="lab">History starts</span><input name="history_start"><span class="hint">YYYY-MM-DD or auto</span></label>
+        <h3>Azure storage</h3>
+        <div class="grid2">
+          <label class="field"><span class="lab">Account</span><input name="storage_account"></label>
+          <label class="field"><span class="lab">Container</span><input name="container"></label>
+          <label class="field"><span class="lab">Folder</span><input name="base_path"></label>
+        </div>
+        <h3>ERP API</h3>
+        <div class="grid2">
+          <label class="field"><span class="lab">Keychain service</span><input name="keychain_service"></label>
+          <label class="field"><span class="lab">Host</span><input name="api_host"></label>
+          <label class="field"><span class="lab">Region</span><input name="api_region"></label>
+          <label class="field"><span class="lab">Service</span><input name="api_service"></label>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div class="actions">
+    <p class="summary" id="sum"></p>
+    <div class="confirm" id="confirm" hidden>
+      <span id="ask"></span>
+      <div class="row"><button type="button" class="btn primary" id="yes">Start sync</button><button type="button" class="btn" id="no">Cancel</button></div>
+    </div>
+    <div class="row" id="bar">
+      <button type="submit" class="btn primary" id="run"><svg><use href="#i-play"/></svg><span>Run</span></button>
+      <button type="button" class="btn danger" id="stop" disabled><svg><use href="#i-stop"/></svg>Stop</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </div>
+</form>
+
+<div class="logcol">
+  <div class="logbox">
+    <div class="loghead"><h2>Output</h2></div>
+    <div class="blank" id="blank"><b>Nothing running</b><span>Pick tables, then run.<br>Progress shows here as it happens.</span></div>
+    <pre id="log" aria-live="polite" hidden></pre>
+  </div>
+</div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s), f=$('#f');
+const sel=new Set(); let kinds={}, order=[], pos=0, timer, wasRunning=false;
+const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+/* ---------- theme ---------- */
+function paintTheme(){
+  const dark=document.documentElement.dataset.theme==='dark';
+  $('#theme').innerHTML=`<svg><use href="#i-${dark?'sun':'moon'}"/></svg>`;
+  $('#theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+}
+$('#theme').onclick=()=>{
+  const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  document.documentElement.dataset.theme=t; document.documentElement.style.colorScheme=t;
+  localStorage.theme=t; paintTheme();
+};
+paintTheme();
+
+/* ---------- load ---------- */
+fetch('/api/config').then(r=>r.json()).then(({settings,dbx,modules})=>{
+  kinds=modules;
+  order=Object.keys(modules).sort((a,b)=>(modules[a]==='document')-(modules[b]==='document')||a.localeCompare(b));
+  const w=String(settings.modules).split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  (w[0]==='all'?order:w.filter(m=>m in modules)).forEach(m=>sel.add(m));
+  for(const [k,v] of Object.entries({...dbx,...settings})){
+    const e=f.elements[k]; if(!e||k==='modules'||k==='only')continue;
+    if(e.type==='checkbox')e.checked=v;
+    else if(e instanceof RadioNodeList)e.value=v;
+    else if(k.startsWith('date_'))e.value=v==='yesterday'?addDays(-1):v;
+    else e.value=v;
+  }
+  render(); syncDates();
+});
+
+/* ---------- tables dropdown ---------- */
+const GROUPS=[['master','Master data'],['document','Documents']];
+function render(){
+  const q=$('#q').value.trim().toLowerCase(); let html='', shown=0;
+  for(const [kind,label] of GROUPS){
+    const items=order.filter(m=>kinds[m]===kind&&m.includes(q)); if(!items.length)continue;
+    shown+=items.length;
+    const on=items.filter(m=>sel.has(m)).length;
+    html+=`<div class="grp"><span>${label}</span><span>${on}/${items.length}</span></div>`;
+    html+=items.map(m=>`<label class="opt"><input type="checkbox" value="${m}"${sel.has(m)?' checked':''}>${esc(m)}</label>`).join('');
+  }
+  $('#list').innerHTML=html||'<div class="empty">No table matches</div>';
+  $('#foot').textContent=`${sel.size} of ${order.length} selected`;
+  const names=order.filter(m=>sel.has(m));
+  $('#val').innerHTML=!names.length?'<span class="ph">Select tables</span>'
+    :names.length===order.length?'<span class="chip">All tables</span>'
+    :names.slice(0,4).map(m=>`<span class="chip">${esc(m)}</span>`).join('')+(names.length>4?`<span class="chip">+${names.length-4}</span>`:'');
+}
+$('#list').onchange=e=>{e.target.checked?sel.add(e.target.value):sel.delete(e.target.value);render();summary()};
+const visible=()=>[...$('#list input')].map(c=>c.value);
+$('#all').onclick=()=>{visible().forEach(m=>sel.add(m));render();summary()};
+$('#none').onclick=()=>{visible().forEach(m=>sel.delete(m));render();summary()};
+$('#q').oninput=render;
+$('#q').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}; // Enter must not submit the form
+function toggle(open){
+  if(open)closeCal();
+  $('#pop').hidden=!open; $('#trig').setAttribute('aria-expanded',open);
+  if(open){$('#q').value='';render();$('#q').focus()}
+}
+$('#trig').onclick=()=>toggle($('#pop').hidden);
+document.addEventListener('mousedown',e=>{if(!$('#pop').hidden&&!$('#combo').contains(e.target))toggle(false)});
+$('#combo').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pop').hidden){toggle(false);$('#trig').focus()}});
+
+/* ---------- period ---------- */
+$('.presets').onclick=e=>{
+  const p=e.target.dataset.p; if(!p)return;
+  const t=addDays(0);
+  if(p==='yesterday')$('#from').value=$('#to').value=addDays(-1);
+  if(p==='7'){$('#from').value=addDays(-6);$('#to').value=t}
+  if(p==='month'){$('#from').value=t.slice(0,8)+'01';$('#to').value=t}
+  if(p==='full')$('#from').value=$('#to').value='';
+  syncDates();
+};
+
+/* ---------- calendar ---------- */
+const cal={which:'from',view:new Date()};
+const parse=v=>new Date(v+'T00:00');
+const fmt=v=>v?parse(v).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+function syncDates(){
+  for(const w of ['from','to']){
+    const v=$('#'+w).value, s=$('#'+w+'Btn .val');
+    s.textContent=fmt(v)||(w==='from'?'Full history':'Same as From'); s.classList.toggle('ph',!v);
+  }
+  summary();
+}
+function setDate(w,v){
+  $('#'+w).value=v;
+  if(v&&w==='from'&&$('#to').value&&$('#to').value<v)$('#to').value=v;   // keep the range in order
+  if(v&&w==='to'&&$('#from').value&&v<$('#from').value)$('#from').value=v;
+  syncDates();
+}
+function drawCal(){
+  const v=cal.view, y=v.getFullYear(), m=v.getMonth(), a=$('#from').value, b=$('#to').value||a, today=iso(new Date());
+  $('#calTitle').textContent=v.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  let g='<i></i>'.repeat((new Date(y,m,1).getDay()+6)%7);   // weeks start on Monday
+  for(let d=1,n=new Date(y,m+1,0).getDate();d<=n;d++){
+    const s=iso(new Date(y,m,d)), end=s===a||s===b;
+    const c=[end?'sel':a&&b&&s>a&&s<b?'mid':'',s===today?'today':''].join(' ');
+    g+=`<button type="button" class="${c}" data-d="${s}" aria-pressed="${end}" aria-label="${fmt(s)}">${d}</button>`;
+  }
+  $('#calGrid').innerHTML=g;
+}
+function openCal(w){
+  toggle(false);
+  cal.which=w; const cur=$('#'+w).value||$('#from').value; cal.view=cur?parse(cur):new Date(); cal.view.setDate(1);
+  const c=$('#cal'); c.style.left=w==='from'?'0':'auto'; c.style.right=w==='to'?'0':'auto';
+  c.hidden=false; drawCal();
+  for(const b of document.querySelectorAll('[data-w]'))b.setAttribute('aria-expanded',b.dataset.w===w);
+  ($('#calGrid .sel')||$('#calGrid .today')||$('#calGrid button')).focus();
+}
+function closeCal(){$('#cal').hidden=true;for(const b of document.querySelectorAll('[data-w]'))b.setAttribute('aria-expanded','false')}
+for(const b of document.querySelectorAll('[data-w]'))b.onclick=()=>$('#cal').hidden||cal.which!==b.dataset.w?openCal(b.dataset.w):closeCal();
+const step=n=>{cal.view.setMonth(cal.view.getMonth()+n);drawCal()};
+$('#prev').onclick=()=>step(-1); $('#next').onclick=()=>step(1);
+$('#calGrid').onclick=e=>{const d=e.target.dataset.d; if(!d)return; setDate(cal.which,d); closeCal(); $('#'+cal.which+'Btn').focus()};
+$('#calToday').onclick=()=>{setDate(cal.which,iso(new Date()));closeCal()};
+$('#calClear').onclick=()=>{setDate(cal.which,'');closeCal()};
+document.addEventListener('mousedown',e=>{if(!$('#cal').hidden&&!e.target.closest('.dates'))closeCal()});
+$('.dates').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cal').hidden){closeCal();$('#'+cal.which+'Btn').focus()}});
+f.addEventListener('change',e=>{if(e.target.name==='mode')summary()});
+
+const job=()=>f.elements.job.value;
+f.addEventListener('change',e=>{if(e.target.name==='job'){f.dataset.job=job();showErr('');$('#no').click();summary()}});
+function summary(){
+  const b=body(), n=sel.size, from=b.date_from, to=b.date_to||from;
+  if(job()==='databricks'){
+    const all=n===order.length;
+    $('#sum').innerHTML=`<b>Load</b> ${all?'all':n} table${n===1&&!all?'':'s'} (with their line tables) into ${esc(b.catalog)}.${esc(b.schema)}`;
+    $('#run span').textContent='Run load'; return;
+  }
+  $('#phint').textContent=from?'':'No start date: the full history is copied.';
+  const per=!from?'full history':from===to?from:`${from} to ${to}`;
+  $('#sum').innerHTML=b.mode==='check'?'<b>Check</b>: tests ERP and Azure access, writes one tiny test file.'
+    :`<b>Sync</b> ${n} table${n===1?'':'s'} · ${per}`;
+  $('#run span').textContent=b.mode==='check'?'Run check':'Run sync';
+}
+
+/* ---------- run ---------- */
+function body(){
+  const o={};
+  for(const e of f.elements){
+    if(!e.name||e.type==='radio')continue;
+    o[e.name]=e.type==='checkbox'?e.checked:e.type==='number'?Number(e.value):e.value;
+  }
+  o.job=job(); o.mode=f.elements.mode.value;
+  o.modules=sel.size===order.length?'ALL':order.filter(m=>sel.has(m)).join(',');
+  return o;
+}
+const showErr=t=>$('#err').textContent=t;
+f.onsubmit=ev=>{
+  ev.preventDefault(); showErr('');
+  const b=body();
+  const dbx=b.job==='databricks';
+  if((dbx||b.mode==='sync')&&!sel.size)return showErr('Pick at least one table.');
+  if(dbx||b.mode==='sync'){
+    $('#ask').textContent=$('#sum').textContent+(dbx?'. Adds missing rows and updates newer ones in shared tables. Never deletes.':'. This writes to Azure.');
+    $('#yes').textContent=dbx?'Start load':'Start sync';
+    $('#confirm').hidden=false; $('#bar').hidden=true; $('#yes').focus();
+  }else go();
+};
+$('#no').onclick=()=>{$('#confirm').hidden=true;$('#bar').hidden=false;$('#run').focus()};
+$('#yes').onclick=()=>{$('#no').click();go()};
+async function go(){
+  const r=await fetch('/api/run',{method:'POST',body:JSON.stringify(body())});
+  if(!r.ok)return showErr((await r.json()).error);
+  $('#log').textContent=''; pos=0; poll();
+}
+$('#stop').onclick=async()=>{await fetch('/api/stop',{method:'POST'});setStatus('running','Stopping');$('#stop').disabled=true};
+let armed;
+$('#quit').onclick=async()=>{
+  const q=$('#quit'), running=$('#stop').disabled===false;
+  if(!armed){armed=setTimeout(()=>{armed=0;q.classList.remove('armed');q.lastElementChild.textContent='Quit'},4000);
+    q.classList.add('armed');q.lastElementChild.textContent=running?'Stop run and quit?':'Click to quit';return}
+  clearTimeout(armed);clearTimeout(timer);q.disabled=true;q.lastElementChild.textContent='Closing…';
+  await fetch('/api/quit',{method:'POST'}).catch(()=>{});
+  $('#bye').hidden=false;
+};
+
+/* ---------- output ---------- */
+function line(t){
+  const s=esc(t);
+  if(/^(FAILED|STOPPED|Did not finish)|NOT ALLOWED|BLOCKED/.test(t))return`<span class="l-bad">${s}</span>`;
+  if(/WARNING/.test(t))return`<span class="l-warn">${s}</span>`;
+  if(/^->/.test(t))return`<span class="l-step">${s}</span>`;
+  if(/^\s+(done|Azure OK|ERP answered)|All good/.test(t))return`<span class="l-ok">${s}</span>`;
+  if(/^\[finished/.test(t))return`<span class="l-dim">${s}</span>`;
+  return s;
+}
+function setStatus(s,txt){const e=$('#status');e.dataset.s=s;e.lastElementChild.textContent=txt}
+async function poll(){
+  clearTimeout(timer);
+  const d=await (await fetch('/api/log?from='+pos)).json(), p=$('#log');
+  if(d.next>0||d.running){p.hidden=false;$('#blank').hidden=true}
+  const stick=p.scrollTop+p.clientHeight>=p.scrollHeight-24;
+  if(d.lines.length)p.insertAdjacentHTML('beforeend',d.lines.join('').split('\n').map((t,i,a)=>i<a.length-1?line(t)+'\n':line(t)).join(''));
+  pos=d.next; if(stick)p.scrollTop=p.scrollHeight;
+  $('#run').disabled=d.running; $('#stop').disabled=!d.running;
+  $('#run').firstElementChild.outerHTML=d.running?'<i class="spin"></i>':'<svg><use href="#i-play"/></svg>';
+  if(d.running){setStatus('running','Running');wasRunning=true;timer=setTimeout(poll,1000)}
+  else if(wasRunning){const bad=d.code!==0;setStatus(bad?'bad':'ok',bad?'Finished with errors':'Finished');wasRunning=false}
+}
+poll();
+</script>
