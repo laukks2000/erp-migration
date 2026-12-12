@@ -5,6 +5,7 @@ Run:  uv run python engine/tests/test_local.py      (no ERP or Azure access need
 
 import datetime as dt
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -41,6 +42,8 @@ rows = [{"dockey": i, "docdate": "2025-01-01"} for i in range(1, 21)]           
 class Erp:
     def __init__(s, rows): s.rows = rows
     def get(s, path, params=None):
+        if params is None:  # lookup by key, asked before a delete
+            return {"data": [r for r in s.rows if str(r["dockey"]) == path.rsplit("/", 1)[1]]}
         got = [r for r in s.rows if r["docdate"] == params["docdate"]][params["offset"]:params["offset"] + 50]
         return {"pagination": {"limit": 50}, "data": got}
 es._sync_module(Erp(rows), st, cat, "doc", dict(cfg))                              # first load: 20 rows
@@ -120,6 +123,166 @@ for p in held:
     es.release_lock(ls, p)
 assert es.take_locks(ls, lc, ["x"])                                    # free again once released
 print("locks OK")
+
+# ---- fakes shared by the checks below
+def fresh_store():
+    return es.LocalStorage(tempfile.mkdtemp())
+
+
+def sync_cfg(**over):
+    return dict(es.SETTINGS, base_path="b", date_from="2025-01-01", date_to="2025-01-01", pause_seconds=0,
+                max_workers=1, chunk_size=100, recheck_days=0, full_refresh=False, **over)
+
+
+DOC = {"doc": {"kind": "document", "table": "doc", "key": "dockey", "children": {},
+               "columns": [{"name": "dockey", "type": "BIGINT"}, {"name": "docdate", "type": "DATE"}]}}
+DOC_LINES = {"doc": dict(DOC["doc"], children={"lines": {"table": "doc_lines", "columns": [{"name": "dtlkey", "type": "BIGINT"}]}})}
+
+
+class Docs:
+    """Lists `keys` on 2025-01-01; a lookup by key answers from `detail` (missing = no such record)."""
+    def __init__(s, keys, detail=None):
+        s.rows, s.detail = [{"dockey": k, "docdate": "2025-01-01"} for k in keys], detail or {}
+
+    def get(s, path, params=None):
+        if params is not None:
+            return {"pagination": {"limit": 50}, "data": s.rows[params["offset"]:]}
+        got = s.detail.get(int(path.rsplit("/", 1)[1]), [])
+        if isinstance(got, Exception):
+            raise got
+        return {"data": got}
+
+
+# ---- a Stop during an upload leaves the old file whole (Azure empties a file before filling it)
+def check_write():
+    class File:
+        def __init__(s, fs, path): s.fs, s.path = fs, path
+        def upload_data(s, data, overwrite):
+            s.fs.files[s.path] = b""
+            if s.fs.stop:
+                raise KeyboardInterrupt
+            s.fs.files[s.path] = data
+        def rename_file(s, new_name):
+            assert new_name.startswith("erp/"), new_name  # Azure wants container/path
+            s.fs.files[new_name[4:]] = s.fs.files.pop(s.path)
+
+    class Fs:
+        file_system_name, stop = "erp", False
+        def __init__(s): s.files = {}
+        def get_file_client(s, path): return File(s, path)
+
+    az = object.__new__(es.AdlsStorage)
+    az.fs = fs = Fs()
+    az.write("erp_raw/x.parquet", b"old")
+    assert fs.files == {"erp_raw/x.parquet": b"old"}, fs.files
+    fs.stop = True
+    try:
+        az.write("erp_raw/x.parquet", b"new")
+        raise AssertionError("should have stopped")
+    except KeyboardInterrupt:
+        pass
+    assert fs.files["erp_raw/x.parquet"] == b"old", fs.files
+    assert not [p for p in fs.files if p != "erp_raw/x.parquet" and p.endswith((".parquet", "RUNNING"))], fs.files
+    print("write OK")
+
+
+# ---- a full ERP: only the tables that finished are pushed; the rest are reported
+def check_full_erp():
+    names = ("aa", "bb", "cc")
+    cat = {n: {"kind": "master", "table": n, "key": "code", "children": {}, "columns": [{"name": "code", "type": "STRING"}]} for n in names}
+
+    class Erp:
+        def get(s, path, params=None):
+            if path != "/aa":
+                raise es.ErpConnectionLimit("full")
+            return {"pagination": {"limit": 50}, "data": [{"code": "1"}]}
+        def close(s): pass
+
+    pushed, real = [], (es.load_catalog, es.azure_storage, es.erp_client, es.push_databricks)
+    es.load_catalog, es.azure_storage, es.erp_client = lambda: cat, lambda c: fresh_store(), lambda c: Erp()
+    es.push_databricks = lambda cfg, storage, catalog, modules: pushed.extend(modules)
+    try:
+        es.main(sync_cfg(mode="sync", modules="aa,bb,cc", push_databricks=True))
+        raise AssertionError("should have failed")
+    except SystemExit as e:
+        assert "'bb'" in str(e) and "'cc'" in str(e) and "'aa'" not in str(e), e
+    finally:
+        es.load_catalog, es.azure_storage, es.erp_client, es.push_databricks = real
+    assert pushed == ["aa"], pushed
+    print("full ERP OK")
+
+
+# ---- a record missing from the list is deleted only if the ERP also has no record under its key
+def check_confirm_delete():
+    cat = {"m": {"kind": "master", "table": "m", "key": "code", "children": {},
+                 "columns": [{"name": "code", "type": "STRING"}, {"name": "name", "type": "STRING"}]}}
+    rows = {str(i): {"code": str(i), "name": "old"} for i in range(40)}  # 36 of 40 listed: not under the 90% guard
+
+    class Erp:
+        def __init__(s, listed, by_key): s.listed, s.by_key = listed, by_key
+        def get(s, path, params=None):
+            if params is not None:
+                return {"pagination": {"limit": 50}, "data": s.listed[params["offset"]:]}
+            got = s.by_key.get(path.rsplit("/", 1)[1], [])
+            if isinstance(got, Exception):
+                raise got
+            return {"data": got}
+
+    st = fresh_store()
+    es._sync_module(Erp(list(rows.values()), {}), st, cat, "m", sync_cfg())
+    listed = [r for k, r in rows.items() if k not in ("5", "6", "7", "8")]
+    # "5" is gone, "6" is still there (the list skipped it), "7" cannot be looked up, "8" is answered with another record
+    by_key = {"6": {"code": "6", "name": "new"}, "7": es.ErpApiError("HTTP 404"), "8": {"code": "0", "name": "other"}}
+    s = es._sync_module(Erp(listed, by_key), st, cat, "m", sync_cfg())
+    got = {r["code"]: r["name"] for r in es.read_parquet(st, "b/m.parquet").to_pylist()}
+    assert s["deleted"] == 1 and len(got) == 39 and "5" not in got and got["6"] == "new" and got["7"] == got["8"] == got["0"] == "old", (s, got)
+    assert any("404" in w for w in s["warnings"]), s["warnings"]
+    print("confirm delete OK")
+
+
+# ---- if every line fetch fails, the table failed; if some are saved, it is a warning
+def check_lines_fail():
+    down = es.ErpApiError("HTTP 403")
+    s = es._sync_module(Docs([1, 2], {1: {"lines": []}, 2: down}), fresh_store(), DOC_LINES, "doc", sync_cfg())
+    assert s["changed"] == 1 and s["warnings"], s
+    try:
+        es._sync_module(Docs([1, 2], {1: down, 2: down}), fresh_store(), DOC_LINES, "doc", sync_cfg())
+        raise AssertionError("nothing was saved: should have failed")
+    except es.ErpApiError as e:
+        assert "403" in str(e), e
+    print("failed lines OK")
+
+
+# ---- a chunk saved by a stopped run must not bring back a record the ERP has since deleted
+def check_stale_chunk():
+    st = fresh_store()
+    es.save_chunk(st, sync_cfg(), DOC["doc"], "doc", [1], {1: {"dockey": 1, "docdate": "2025-01-01"}},
+                  {1: "h"}, {}, "BIGINT", dt.datetime.now(dt.UTC), [])
+    s = es._sync_module(Docs([2]), st, DOC, "doc", sync_cfg())
+    keys = es.read_parquet(st, "b/doc.parquet")["dockey"].to_pylist()
+    assert s["deleted"] == 1 and keys == [2], (s["deleted"], keys)
+    print("stale chunk OK")
+
+
+# ---- the lock is renewed after every saved chunk, so a long run is not taken for a dead one
+def check_lock_renewed():
+    st, written = fresh_store(), []
+    write = st.write
+
+    def spy(path, data):
+        if path.endswith("/RUNNING"):
+            written.append(json.loads(data))
+        write(path, data)
+
+    st.write = spy
+    es.sync_module(Docs([1, 2]), st, DOC, "doc", sync_cfg() | {"chunk_size": 1})
+    assert len(written) == 3 and {w["pid"] for w in written} == {os.getpid()}, written
+    assert written[-1]["since"] > written[0]["since"], written
+    print("lock renewed OK")
+
+
+for check in (check_write, check_full_erp, check_confirm_delete, check_lines_fail, check_stale_chunk, check_lock_renewed):
+    check()
 
 # ---- customer config and command line: nothing here touches the network
 import customer

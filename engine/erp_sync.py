@@ -459,7 +459,11 @@ class AdlsStorage:
         )
 
     def write(self, path, data):
-        self.fs.get_file_client(path).upload_data(data, overwrite=True)
+        # An upload empties the file first, so a Stop halfway would leave 0 bytes: upload beside it, then swap.
+        # shortcut: a Stop halfway leaves the .tmp- file (nothing reads it); clean them up if they pile up
+        f = self.fs.get_file_client(f"{path}.tmp-{uuid.uuid4().hex[:8]}")
+        f.upload_data(data, overwrite=True)
+        f.rename_file(f"{self.fs.file_system_name}/{path}")  # replaces the old file in one step
 
     def read(self, path):
         return self.fs.get_file_client(path).download_file().readall()
@@ -502,8 +506,10 @@ class LocalStorage:
 
     def write(self, path, data):
         os.makedirs(os.path.dirname(self._p(path)), exist_ok=True)
-        with open(self._p(path), "wb") as f:
+        tmp = f"{self._p(path)}.tmp-{uuid.uuid4().hex[:8]}"
+        with open(tmp, "wb") as f:
             f.write(data)
+        os.replace(tmp, self._p(path))
 
     def read(self, path):
         with open(self._p(path), "rb") as f:
@@ -704,20 +710,25 @@ def take_lock(storage, cfg, endpoint):
         age = dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(info["since"])
         if age < LOCK_MAX_AGE:
             raise ErpApiError(
-                f"{endpoint}: another run started on {info['host']} at {info['since'][:19]} UTC is "
+                f"{endpoint}: another run on {info['host']} (last active {info['since'][:19]} UTC) is "
                 f"still working on this table. Wait for it, or if it crashed, delete {path} in Azure."
             )
         print(
             f"   {endpoint}: removing a stale lock from {info['host']} ({age} old)",
             flush=True,
         )
+    write_lock(storage, path)
+    return path
+
+
+def write_lock(storage, path):
+    """Also renews a lock: `since` is the last sign of life, so a run longer than 24 h is not taken for a dead one."""
     storage.write(
         path,
         json.dumps(
             {"host": socket.gethostname(), "pid": os.getpid(), "since": dt.datetime.now(dt.UTC).isoformat()}
         ).encode(),
     )
-    return path
 
 
 def take_locks(storage, cfg, endpoints):
@@ -857,6 +868,8 @@ def merge(storage, cfg, spec, endpoint, deleted, key_type):
         staged_heads.append((chunk_id, t))
         for k in t[key].to_pylist():
             latest_chunk[k] = chunk_id
+    for k in deleted:  # an older chunk may still hold it
+        latest_chunk.pop(k, None)
     replaced = set(latest_chunk) | set(deleted)
     pa_key = arrow_type(key_type)
     replaced_arr = pa.array(sorted(replaced, key=str), type=pa_key)
@@ -1014,6 +1027,32 @@ def _sync_module(client, storage, catalog, endpoint, cfg):
     )
     if warn:
         stats["warnings"].append(warn)
+    # A record added or removed while listing shifts the pages, so a live one can be missed. Ask for each by its key.
+    # shortcut: one lookup at a time; use the pool if a run ever has thousands of deletes
+    gone, unsure = [], []
+    for k in deleted:
+        try:
+            got = records_of(client.get(key_path(endpoint, k)))
+            if got and str(got[0].get(key)) != str(k):
+                raise ErpApiError("the lookup answered with a different record")
+        except ErpConnectionLimit:
+            raise
+        except ErpApiError as e:
+            unsure.append((k, str(e)[:200]))
+            continue
+        if not got:
+            gone.append(k)
+            continue
+        # still there: save what the ERP returned now, like any changed record
+        headers[k] = {c: v for c, v in got[0].items() if c not in child_names}
+        inline[k], fresh[k] = got[0], row_hash(headers[k], child_names)
+        changed.append(k)
+    deleted = gone
+    if unsure:
+        stats["warnings"].append(
+            f"{len(unsure)} records missing from the list were NOT deleted: the ERP could not be asked about them; "
+            f"first error: {unsure[0]}"
+        )
     if not has_date and int(cfg.get("recheck_days") or 0) > 0:
         print(f"   {endpoint}: re-check skipped: this table has no dates", flush=True)
     if has_date and int(cfg.get("recheck_days") or 0) > 0:
@@ -1093,6 +1132,7 @@ def _sync_module(client, storage, catalog, endpoint, cfg):
                 stats["warnings"],
             )
         saved += len(keys)
+        write_lock(storage, f"{staging_prefix(cfg, endpoint)}/RUNNING")
         if limit_error is not None:
             print(
                 f"   {endpoint}: STOPPED (ERP overloaded) after saving {saved:,} records to Azure. "
@@ -1119,6 +1159,11 @@ def _sync_module(client, storage, catalog, endpoint, cfg):
         flush=True,
     )
     total = merge(storage, cfg, spec, endpoint, deleted, key_type)
+    if failed_total and not saved:  # an outage or a revoked key must not look like a good run
+        raise ErpApiError(
+            f"{endpoint}: all {len(failed_total)} line-item fetches failed, nothing new was saved; "
+            f"first error: {failed_total[0]}"
+        )
     stats["changed"], stats["deleted"], stats["total"] = saved, len(deleted), total
     if saved:
         per = (time.time() - t_lines) / saved
@@ -1198,7 +1243,8 @@ def check(cfg):
     print(f"    target: {storage.where}/{cfg['base_path']}")
     test = f"{cfg['base_path']}/_check/hello.txt"
     try:
-        storage.write(test, b"ok")
+        storage.write(test, b"old")
+        storage.write(test, b"ok")  # a second time: every save replaces a file by renaming over it
     except Exception as e:
         if "AuthorizationPermissionMismatch" in str(e):
             sys.exit(
@@ -1243,7 +1289,7 @@ def main(cfg=SETTINGS):
     storage = azure_storage(cfg)
     print(f"Writing to {storage.where}/{cfg['base_path']}\n")
     client = erp_client(cfg)
-    failures = []
+    ok = []  # tables that finished
     try:
         for m in modules:
             print(f"-> {m} ...", flush=True)
@@ -1255,17 +1301,16 @@ def main(cfg=SETTINGS):
                 )
                 for wmsg in s["warnings"]:
                     print("   WARNING:", wmsg)
+                ok.append(m)
             except ErpConnectionLimit as e:
                 print("STOPPED:", e)
-                failures.append(m)
                 break  # the ERP is full: do not start the next table
             except Exception as e:  # noqa: BLE001 - continue with the next table
                 print(f"FAILED: {type(e).__name__}: {str(e)[:1000]}")
-                failures.append(m)
     finally:
         client.close()
         print("\nERP connections closed.", flush=True)
-    ok = [m for m in modules if m not in failures]  # a failed table is not pushed: its file may not match the ERP
+    failures = [m for m in modules if m not in ok]  # failed or never started: not pushed, its file may not match the ERP
     if cfg.get("push_databricks") and ok:
         try:
             push_databricks(cfg, storage, catalog, ok)

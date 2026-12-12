@@ -89,7 +89,7 @@ def clean(job, raw):
     unknown = [m for m in mods if m not in CATALOG]
     if unknown:
         raise ValueError(f"unknown tables: {unknown}")
-    cfg["only"] = ",".join(t for m in mods for t in [ALL_MODULES[m]["table"], *(f'{ALL_MODULES[m]["table"]}_{c}' for c in ALL_MODULES[m]["children"])])
+    cfg["only"] = es.push_tables(ALL_MODULES, mods)
     return cfg
 
 
@@ -252,7 +252,18 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def refused(self):
+        """403 unless the request names this Mac and comes from our own page (or from no page at all)."""
+        ours = [f"{name}:{self.server.server_port}" for name in ("127.0.0.1", "localhost")]
+        # Host: another name pointed at this Mac (DNS rebinding). Origin: a page on another site.
+        if self.headers.get("Host") in ours and self.headers.get("Origin") in (None, *(f"http://{h}" for h in ours)):
+            return False
+        self.send({"error": "bad origin"}, code=403)
+        return True
+
     def do_GET(self):
+        if self.refused():
+            return
         if self.path == "/":
             self.send((HERE / "app.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/config":
@@ -267,9 +278,8 @@ class H(BaseHTTPRequestHandler):
             self.send({}, code=404)
 
     def do_POST(self):
-        # a web page on another site could POST here: refuse anything not sent by our own page
-        if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
-            return self.send({"error": "bad origin"}, code=403)
+        if self.refused():
+            return
         with LOCK:
             busy = running()
             if self.path == "/api/stop":
@@ -406,6 +416,35 @@ def _lock_test():
     assert st.exists("b/_staging/customer/1/customer.parquet") and st.exists("b/_staging/supplier/RUNNING"), RUN["log"]
 
 
+def _host_test():
+    """Only our own page on this Mac is answered."""
+    import http.client
+    server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_port
+
+    def status(method, host, origin=None):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.putrequest(method, "/api/nothing", skip_host=True)
+        for name, value in (("Host", host), ("Origin", origin), ("Content-Length", "0")):
+            if value is not None:
+                c.putheader(name, value)
+        c.endheaders()
+        code = c.getresponse().status
+        c.close()
+        return code
+
+    try:
+        for method in ("GET", "POST"):  # 404 = let through: the path does not exist
+            assert status(method, f"127.0.0.1:{port}") == status(method, f"localhost:{port}") == 404
+            assert status(method, f"evil.example.com:{port}") == status(method, None) == 403
+        assert status("POST", f"localhost:{port}", f"http://localhost:{port}") == 404
+        assert status("POST", f"127.0.0.1:{port}", "http://evil.example.com") == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def _selftest():
     import tempfile
     azure = es.azure_storage  # the tests must never reach Azure
@@ -436,6 +475,7 @@ def _selftest():
     _stop_test()
     _parallel_test()
     _lock_test()
+    _host_test()
     es.azure_storage = azure
     print("selftest OK")
 
