@@ -29,10 +29,11 @@ SETTINGS = {
     "modules": "salesorder",  # ERP tables: one name, a comma list, or ALL
     "date_from": "2025-11-01",  # period start (YYYY-MM-DD or yesterday). Blank = full history
     "date_to": "2025-12-31",  # period end (blank = same as date_from)
-    "max_workers": 5,  # ERP connections used at once (ERP allows 26 in total, shared with staff)
+    "max_workers": 1,  # ERP connections used at once (ERP allows 26 in total, shared with staff)
     "chunk_size": 500,  # save to Azure every N records
     "pause_seconds": 2,  # wait before each ERP request
     "limit_wait_minutes": 0,  # on "maximum 26 connections": 0 = stop at once; e.g. 3 = wait 3 min, retry (3x)
+    "push_databricks": False,  # True = after saving to Azure, also merge those tables into Databricks (databricks_load.py's settings apply)
     "full_refresh": False,  # True = re-fetch everything in the period even if unchanged
     "recheck_days": 0,  # also re-fetch lines of orders dated in the last N days, even if their header
     # looks unchanged (catches line-only edits). Costs 1 ERP call per order: ~275/day
@@ -884,6 +885,22 @@ def merge(storage, cfg, spec, endpoint, deleted, key_type):
     return merged.num_rows
 
 
+def push_tables(catalog, modules):
+    """File names of the modules' header and line tables, as databricks_load.py's `only` setting wants them."""
+    return ",".join(t for m in modules for t in [catalog[m]["table"], *(c["table"] for c in catalog[m]["children"].values())])
+
+
+def push_databricks(cfg, storage, catalog, modules):
+    """Last step: merge the files just written into the Databricks tables. Same code as databricks_load.py, so
+    deletes keep its guard. The Azure files stay the source of truth: this never reads the API rows directly."""
+    import databricks_load as dl
+
+    dcfg = {**dl.SETTINGS, **{k: cfg[k] for k in ("catalog", "schema", "host") if k in cfg},
+            "source": f"{storage.where}/{cfg['base_path']}", "only": push_tables(catalog, modules)}
+    print("\nPushing to Databricks ...", flush=True)
+    dl.main(dcfg)
+
+
 def sync_module(client, storage, catalog, endpoint, cfg):
     lock = take_lock(storage, cfg, endpoint)
     try:
@@ -916,7 +933,7 @@ def _sync_module(client, storage, catalog, endpoint, cfg):
         )
     elif has_date:
         start = history_start(client, endpoint, cfg["history_start"])
-        end = dt.date.today() + dt.timedelta(days=60)
+        end = parse_day("today") + dt.timedelta(days=60)
         print(f"   {endpoint}: listing day by day from {start} to {end}", flush=True)
         records = fetch_by_day(
             client, endpoint, start, end, cfg["max_workers"], label=endpoint
@@ -1205,6 +1222,13 @@ def main(cfg=SETTINGS):
     finally:
         client.close()
         print("\nERP connections closed.", flush=True)
+    ok = [m for m in modules if m not in failures]  # a failed table is not pushed: its file may not match the ERP
+    if cfg.get("push_databricks") and ok:
+        try:
+            push_databricks(cfg, storage, catalog, ok)
+        except Exception as e:  # noqa: BLE001 - the Azure part is already saved: report, do not hide it
+            print(f"Databricks push FAILED: {type(e).__name__}: {str(e)[:500]}")
+            failures.append("databricks push")
     if failures:
         sys.exit(
             f"Did not finish: {failures}. Saved chunks stay in Azure; run again to resume."

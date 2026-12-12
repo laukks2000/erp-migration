@@ -55,3 +55,13 @@ assert de == [] and w, "empty ERP answer must not delete"
 assert es.plan_changes({k: "h" for k in range(9)}, ex, False, 90)[1] == [9]
 assert len(es.plan_changes({}, ex, False, 0)[1]) == 10  # why app.py refuses guard 0
 print("guard OK")
+
+# ---- push to Databricks: which files are named, and what a failed push does to the run
+cat2 = {"doc": {"table": "doc", "children": {"lines": {"table": "doc_lines"}}}, "tag": {"table": "tag", "children": {}}}
+assert es.push_tables(cat2, ["doc", "tag"]) == "doc,doc_lines,tag"
+import databricks_load as dl
+seen = {}
+dl.main = lambda c: seen.update(c)
+es.push_databricks(dict(es.SETTINGS, catalog="c", schema="s", host="h.azuredatabricks.net"), es.LocalStorage("/x"), cat2, ["doc"])
+assert seen["only"] == "doc,doc_lines" and seen["source"] == "/x/erp_raw" and seen["catalog"] == "c", seen
+print("push OK")

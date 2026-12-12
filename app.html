@@ -7,175 +7,215 @@
 <title>ERP sync</title>
 <style>
 :root{
-  --bg:#eef0ee; --panel:rgb(255 255 255/.6); --glass:rgb(255 255 255/.5); --edge:rgb(255 255 255/.75); --pop:rgb(255 255 255/.9); --fg:#17181a; --mut:#62666d; --line:rgb(30 40 40/.12); --line2:rgb(30 40 40/.26);
-  --acc:#0f6b5c; --acc-fg:#fff; --acc-soft:#e3f1ee;
-  --ok:#157347; --warn:#9a6700; --bad:#b42318;
-  --log-bg:rgb(255 255 255/.55); --shadow:0 1px 2px rgb(20 20 20/.06),0 8px 24px -8px rgb(20 20 20/.14);
-  --r:8px; --ease:cubic-bezier(.22,1,.36,1);
+  --bg:#fff; --panel:#fff; --glass:#fff; --edge:rgb(20 30 30/.09); --pop:#fff;
+  --fg:#16181a; --mut:#6b7078; --line:rgb(20 30 30/.09); --line2:rgb(20 30 30/.16); --seg:#eef0f2; --tip-bg:rgb(255 255 255/.97); --tip-fg:#16181a; --tip-edge:rgb(20 30 30/.14);
+  --acc:#0f7a69; --acc-fg:#fff; --acc-soft:rgb(15 122 105/.12);
+  --ok:#15803d; --warn:#9a6700; --bad:#d92d20; --bad-soft:rgb(217 45 32/.12);
+  --log-bg:#fff; --shadow:0 1px 2px rgb(20 20 20/.05),0 8px 24px -12px rgb(20 20 20/.14);
+  --r:12px; --ease:cubic-bezier(.22,1,.36,1);
 }
 [data-theme=dark]{
-  --bg:#0b0d0e; --panel:rgb(34 38 40/.6); --glass:rgb(26 30 32/.5); --edge:rgb(255 255 255/.14); --pop:rgb(24 27 29/.92); --fg:#ecedee; --mut:#9a9fa6; --line:rgb(255 255 255/.1); --line2:rgb(255 255 255/.24);
-  --acc:#43b8a2; --acc-fg:#07211c; --acc-soft:#16302b;
-  --ok:#4cc38a; --warn:#e3b341; --bad:#ff7b72; --log-bg:rgb(8 9 10/.55);
-  --shadow:0 1px 2px rgb(0 0 0/.4),0 12px 28px -8px rgb(0 0 0/.6);
+  --bg:#0a0c0d; --panel:rgb(40 44 47/.6); --glass:rgb(30 34 36/.55); --edge:rgb(255 255 255/.1); --pop:rgb(30 33 35/.98);
+  --fg:#eceeef; --mut:#9aa0a7; --line:rgb(255 255 255/.08); --line2:rgb(255 255 255/.18); --seg:rgb(118 118 128/.24); --tip-bg:rgb(20 22 24/.94); --tip-fg:#f5f6f6; --tip-edge:rgb(255 255 255/.14);
+  --acc:#4cc4ad; --acc-fg:#04201a; --acc-soft:rgb(76 196 173/.16);
+  --ok:#4cc38a; --warn:#e3b341; --bad:#ff6b61; --bad-soft:rgb(255 107 97/.16); --log-bg:rgb(6 7 8/.5);
+  --shadow:0 1px 2px rgb(0 0 0/.4),0 14px 34px -12px rgb(0 0 0/.65);
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"tnum"}
-body{min-height:100vh}
-body::before{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
-  background:radial-gradient(38vmax 38vmax at 12% 8%,rgb(15 150 125/.42),transparent 62%),
-             radial-gradient(34vmax 34vmax at 88% 18%,rgb(255 160 80/.38),transparent 62%),
-             radial-gradient(44vmax 44vmax at 62% 98%,rgb(80 130 255/.34),transparent 62%);
-  animation:drift 40s ease-in-out infinite alternate}
-@keyframes drift{to{transform:translate3d(-3%,2%,0) scale(1.08) rotate(2deg)}}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;font-feature-settings:"tnum";-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(40vmax 40vmax at 8% 0%,rgb(15 150 125/.22),transparent 65%),
+             radial-gradient(36vmax 36vmax at 100% 10%,rgb(255 170 100/.2),transparent 65%),
+             radial-gradient(46vmax 46vmax at 70% 100%,rgb(90 130 255/.18),transparent 65%)}
+/* light mode is plain white: the colour glow behind the cards is for dark mode only */
+:root:not([data-theme=dark]) body::before{display:none}
 ::selection{background:var(--acc);color:var(--acc-fg)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button{-webkit-tap-highlight-color:transparent}
 
-header{max-width:1120px;margin:0 auto;padding:28px 24px 8px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-h1{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.sub{color:var(--mut);margin:2px 0 0}
-.status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;color:var(--mut);font-size:13px}
+/* tooltips: any element with data-tip. Hover (after a short wait) or keyboard focus. Hidden on touch screens. */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;z-index:80;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);width:max-content;max-width:230px;padding:7px 11px;border-radius:10px;
+  background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-edge);font:400 12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;text-align:left;white-space:normal;letter-spacing:0;text-transform:none;
+  pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 10px 28px -8px rgb(0 0 0/.35);transition:opacity .15s,transform .15s}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{opacity:1;transform:translate(-50%,0);transition-delay:.4s}
+.tip-b::after{bottom:auto;top:calc(100% + 8px)}
+.tip-r::after{left:auto;right:0;transform:translate(0,4px)}
+.tip-r:hover::after,.tip-r:focus-visible::after{transform:none}
+h2 .i::after{left:-8px;transform:translate(0,4px)}
+h2 .i:hover::after,h2 .i:focus-visible::after{transform:none}
+.tip-l::after{left:0;transform:translate(0,4px)}
+.tip-l:hover::after,.tip-l:focus-visible::after{transform:none}
+@media(hover:none){[data-tip]::after{display:none}}
+.i{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;background:var(--seg);color:var(--mut);font:600 10.5px/1 system-ui,sans-serif;font-style:normal;cursor:help;vertical-align:1px;text-transform:none;letter-spacing:0}
+.i:hover{background:var(--acc-soft);color:var(--acc)}
+
+header{max-width:1120px;margin:0 auto;padding:26px 20px 6px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+h1{font-size:24px;line-height:1.15;margin:0;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.sub{color:var(--mut);margin:3px 0 0;font-size:14px}
 .top{display:flex;align-items:center;gap:10px}
+.glass,section,.actions,.logbox,.status,.icon{
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);
+  border:1px solid var(--edge);
+  box-shadow:var(--shadow)}
+.status{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;color:var(--mut);font-size:13.5px;font-weight:500}
 .status i{width:8px;height:8px;border-radius:50%;background:var(--line2)}
 .status[data-s=running]{color:var(--fg)}
 .status[data-s=running] i{background:var(--acc);animation:pulse 1.2s ease-in-out infinite}
 .status[data-s=ok] i{background:var(--ok)} .status[data-s=bad] i{background:var(--bad)}
 @keyframes pulse{50%{opacity:.3}}
+.icon{width:38px;height:38px;display:grid;place-items:center;padding:0;border-radius:50%;color:var(--fg);cursor:pointer;transition:transform .15s var(--ease),background .15s}
+.icon:hover{background:var(--panel)} .icon:active{transform:scale(.92)}
+.icon.quit:hover{color:var(--bad)}
 
-main{max-width:1120px;margin:0 auto;padding:16px 24px 56px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+main{max-width:1120px;margin:0 auto;padding:14px 20px 48px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:960px){main{grid-template-columns:minmax(0,480px) minmax(0,1fr)}}
 
-.glass,form,.logbox,.status{
-  background:var(--glass);
-  -webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);
-  border:1px solid var(--edge);
-  box-shadow:inset 0 1px 0 rgb(255 255 255/.55),inset 0 -1px 0 rgb(0 0 0/.04),var(--shadow)}
-form,.logbox{border-radius:18px}
-form{padding:4px 22px 22px}
-section{padding:20px 0;border-bottom:1px solid var(--line)}
-section:last-of-type{border-bottom:0}
-h2{font-size:14px;font-weight:650;margin:0 0 12px}
+form{display:grid;gap:14px;align-content:start}
+section{position:relative;z-index:1;padding:18px;border-radius:22px}
+section.z4{z-index:4} section.z3{z-index:3}
+/* a card's tooltips must paint over the cards below it, so the hovered card comes to the front */
+section:hover,section:focus-within{z-index:10}
+.actions:hover,.actions:focus-within{z-index:11}
+header{position:relative;z-index:30}
+/* every heading and field label looks the same: small, light, capitals */
+h2,h3,.lab,summary,.grp{font-size:11.5px;font-weight:500;line-height:1.4;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+h2{margin:0 0 12px}
 .field{display:block;margin:0 0 14px}
 .field:last-child{margin-bottom:0}
-.lab{display:block;font-weight:500;margin-bottom:5px}
-.hint{display:block;color:var(--mut);font-size:12.5px;margin-top:4px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.lab{display:block;margin-bottom:6px}
+.hint{display:block;color:var(--mut);font-size:12.5px;margin-top:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .grid2 .field{margin:0}
 
-input:not([type=checkbox]),select{width:100%;height:36px;padding:0 11px;background:var(--panel);color:inherit;border:1px solid var(--line2);border-radius:var(--r);font:inherit;transition:border-color .15s}
-input:not([type=checkbox]):hover,select:hover{border-color:var(--mut)}
+input:not([type=checkbox]):not([type=radio]),select{width:100%;height:44px;padding:0 13px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:var(--r);font:inherit;transition:border-color .15s,box-shadow .15s}
+input:not([type=checkbox]):hover{border-color:var(--line2)}
+input:not([type=checkbox]):focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
 input::placeholder{color:var(--mut);opacity:.8}
-input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--acc);flex:none}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--acc);flex:none}
 
-.seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px;gap:3px}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:var(--seg);border-radius:14px;gap:2px}
 .seg label{margin:0;cursor:pointer;position:relative}
 .seg input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.seg span{display:block;padding:7px 10px;text-align:center;border-radius:7px;color:var(--mut);font-weight:500;transition:background .15s,color .15s}
-.seg small{display:block;font-weight:400;font-size:12px}
-.seg input:checked+span{background:var(--pop);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.12),0 0 0 1px var(--line)}
+.seg span{display:block;padding:8px 10px;text-align:center;border-radius:11px;color:var(--mut);font-weight:550;transition:background .25s var(--ease),color .2s,box-shadow .25s}
+.seg small{display:block;font-weight:400;font-size:12px;opacity:.85}
+.seg input:checked+span{background:var(--pop);color:var(--fg);box-shadow:0 1px 3px rgb(0 0 0/.14),0 0 0 .5px var(--line2)}
 .seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
 
 .combo{position:relative}
-.trigger{width:100%;height:auto;min-height:38px;padding:6px 11px;display:flex;align-items:center;gap:8px;background:var(--panel);color:inherit;border:1px solid var(--line2);border-radius:var(--r);font:inherit;text-align:left;cursor:pointer}
-.trigger:hover{border-color:var(--mut)}
-.trigger[aria-expanded=true]{border-color:var(--acc)}
-.trigger .val{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
+.trigger{width:100%;height:auto;min-height:46px;padding:7px 13px;display:flex;align-items:center;gap:8px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:var(--r);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.trigger:hover{border-color:var(--line2)}
+.trigger[aria-expanded=true]{border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+.trigger .val{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px}
 .trigger .ph{color:var(--mut)}
-.trigger>svg{color:var(--mut);transition:transform .2s var(--ease)}
+.trigger>svg{color:var(--mut);transition:transform .25s var(--ease)}
 .trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
-.chip{display:inline-flex;align-items:center;max-width:100%;padding:1px 8px;border-radius:5px;background:var(--acc-soft);color:var(--acc);font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pop{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:var(--pop);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);transform-origin:top;animation:in .16s var(--ease)}
+.chip{display:inline-flex;align-items:center;max-width:100%;padding:2px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 8px);background:var(--pop);-webkit-backdrop-filter:blur(36px) saturate(1.8);backdrop-filter:blur(36px) saturate(1.8);border:1px solid var(--edge);border-radius:18px;box-shadow:0 24px 60px -16px rgb(0 0 0/.35),var(--shadow);transform-origin:top;animation:in .2s var(--ease);overflow:hidden}
 .pop[hidden]{display:none}
-@keyframes in{from{opacity:0;transform:translateY(-4px) scale(.99)}}
-.pop-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line)}
+@keyframes in{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+.pop-top{display:flex;align-items:center;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
 .search{position:relative;flex:1}
-.search svg{position:absolute;left:10px;top:10px;color:var(--mut);pointer-events:none}
-.search input{padding-left:32px;height:34px}
-.link{background:none;border:0;padding:4px 6px;color:var(--acc);font:inherit;font-weight:500;cursor:pointer;border-radius:5px}
+.search svg{position:absolute;left:12px;top:13px;width:16px;height:16px;color:var(--mut);pointer-events:none}
+.pop .search input[type=search]{padding-left:38px;height:40px;border-radius:999px;background:var(--seg);border-color:transparent}
+.link{background:none;border:0;padding:6px 9px;color:var(--acc);font:inherit;font-size:14px;font-weight:550;cursor:pointer;border-radius:8px;white-space:nowrap}
 .link:hover{background:var(--acc-soft)}
-.list{max-height:288px;overflow:auto;padding:4px 0;overscroll-behavior:contain}
-.grp{padding:8px 12px 4px;font-size:12.5px;font-weight:600;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
-.opt{display:flex;align-items:center;gap:10px;padding:6px 12px;cursor:pointer}
-.opt:hover{background:var(--bg)}
+.list{max-height:300px;overflow:auto;padding:4px 0;overscroll-behavior:contain}
+.grp{padding:12px 16px 4px;display:flex;justify-content:space-between;align-items:center}
+.grp .link{text-transform:none;letter-spacing:0;font-weight:550;font-size:13.5px;margin-left:6px;padding:3px 8px}
+.opt{display:flex;align-items:center;gap:12px;padding:9px 16px;cursor:pointer}
+.opt:hover{background:var(--seg)}
 .opt:has(input:checked){background:var(--acc-soft)}
-.empty{padding:18px 12px;color:var(--mut);text-align:center}
-.pop-foot{padding:8px 12px;border-top:1px solid var(--line);color:var(--mut);font-size:12.5px}
+.empty{padding:22px 12px;color:var(--mut);text-align:center}
+.pop-foot{padding:10px 16px;border-top:1px solid var(--line);color:var(--mut);font-size:13px}
 
-.dates{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;position:relative}
-.dates .trigger{height:38px}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:14px;position:relative}
+.dates .field{margin:0}
+.dates .trigger{height:46px}
 .dates .trigger>svg:first-child,.dates .trigger[aria-expanded=true]>svg:first-child{transform:none;color:var(--mut)}
 .dates .trigger .val{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal{position:absolute;z-index:20;top:calc(100% + 6px);width:248px;max-width:100%;padding:10px;border-radius:14px;font-size:13px;background:var(--pop);border:1px solid var(--line2);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);box-shadow:var(--shadow);animation:in .16s var(--ease)}
+.cal{position:absolute;z-index:20;top:calc(100% + 8px);width:276px;max-width:100%;padding:12px;border-radius:20px;font-size:14px;background:var(--pop);border:1px solid var(--edge);-webkit-backdrop-filter:blur(36px) saturate(1.8);backdrop-filter:blur(36px) saturate(1.8);box-shadow:0 24px 60px -16px rgb(0 0 0/.35),var(--shadow);animation:in .2s var(--ease)}
 .cal[hidden]{display:none}
-.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.cal-head b{font-size:13px;font-weight:650}
-.cal-nav{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--fg);cursor:pointer;transition:background .15s}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-head b{font-size:15px;font-weight:650}
+.cal-nav{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--acc);cursor:pointer;transition:background .15s}
 .cal-nav:hover{background:var(--acc-soft)}
 .cal-nav.prev svg{transform:scaleX(-1)}
 .cal-dow,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
-.cal-dow span{text-align:center;font-size:11.5px;color:var(--mut);padding:2px 0}
-.cal-grid button,.cal-grid i{height:30px}
-.cal-grid button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:13px;padding:0;border-radius:50%;cursor:pointer;position:relative;transition:background .12s}
+.cal-dow span{text-align:center;font-size:11.5px;font-weight:600;color:var(--mut);padding:3px 0}
+.cal-grid button,.cal-grid i{height:34px}
+.cal-grid button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;padding:0;border-radius:50%;cursor:pointer;position:relative;transition:background .12s}
 .cal-grid button:hover{background:var(--acc-soft)}
-.cal-grid button.today{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.cal-grid button.today{color:var(--acc);font-weight:700}
 .cal-grid button.mid{background:var(--acc-soft);border-radius:0}
-.cal-grid button.sel{background:var(--acc);color:var(--acc-fg);font-weight:600;border-radius:50%}
-.cal-foot{display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.pill{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,border-color .15s}
-.pill:hover{background:var(--bg);border-color:var(--mut)}
-.check{display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer}
-.check input{margin-top:3px}
+.cal-grid button.sel{background:var(--acc);color:var(--acc-fg);font-weight:650;border-radius:50%}
+.cal-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pill{height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--seg);color:var(--fg);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;transition:background .15s,transform .12s var(--ease)}
+.pill:hover{background:var(--acc-soft);color:var(--acc)}
+.pill:active{transform:scale(.95)}
+.check{display:flex;gap:12px;align-items:flex-start;margin-top:16px;cursor:pointer}
+.check input{margin-top:1px}
 
-details{padding:16px 0 0}
-summary{cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;list-style:none;border-radius:6px;width:max-content}
+details{padding:0}
+summary{cursor:pointer;display:flex;align-items:center;gap:6px;list-style:none;border-radius:8px;width:100%;min-height:24px}
 summary::-webkit-details-marker{display:none}
-summary svg{transition:transform .2s var(--ease);color:var(--mut)}
+summary svg{transition:transform .25s var(--ease);color:var(--mut)}
 details[open] summary svg{transform:rotate(90deg)}
+summary small{margin-left:auto;font-weight:400;font-size:13px;text-transform:none;letter-spacing:0}
 details>div{padding-top:16px}
-details h3{font-size:13px;margin:18px 0 10px;color:var(--mut);font-weight:600}
+details h3{margin:22px 0 12px}
 details h3:first-child{margin-top:0}
 
-.actions{padding-top:20px;display:grid;gap:12px}
-.summary{margin:0;color:var(--mut)}
+.actions{position:sticky;bottom:14px;z-index:2;background:var(--pop);padding:14px;border-radius:24px;display:grid;gap:12px}
+.summary{margin:0;color:var(--mut);padding:0 4px;font-size:14px}
 .summary b{color:var(--fg);font-weight:600}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.btn{height:38px;padding:0 18px;border-radius:var(--r);border:1px solid var(--line2);background:var(--panel);color:var(--fg);font:inherit;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background .15s,transform .1s}
-.btn:hover:not(:disabled){background:var(--bg)}
-.btn:active:not(:disabled){transform:translateY(1px)}
-.btn{box-shadow:inset 0 1px 0 rgb(255 255 255/.5)}
-.btn.primary{background:linear-gradient(rgb(255 255 255/.28),rgb(255 255 255/0) 60%),var(--acc);border-color:var(--acc);color:var(--acc-fg);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 6px 16px -6px var(--acc)}
-.btn.danger:not(:disabled){background:var(--bad);border-color:var(--bad);color:#fff}
-.btn.quit{height:32px;padding:0 12px;font-weight:500}
-.btn.quit.armed{background:var(--bad);border-color:var(--bad);color:#fff}
-.btn.primary:hover:not(:disabled){background:linear-gradient(rgb(255 255 255/.28),rgb(255 255 255/0) 60%),var(--acc);filter:brightness(1.08)}
-.btn.danger:hover:not(:disabled){background:var(--bad);filter:brightness(1.1)}
-.btn:disabled{opacity:.45;cursor:default}
-.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite}
+.row{display:flex;gap:10px;align-items:center}
+.btn{height:48px;padding:0 20px;border-radius:15px;border:0;background:var(--seg);color:var(--fg);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s var(--ease),filter .15s,background .15s}
+.btn:hover:not(:disabled){filter:brightness(.96)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.primary{background:var(--acc);color:var(--acc-fg);box-shadow:0 8px 20px -8px var(--acc)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+.btn.danger:not(:disabled){background:var(--bad-soft);color:var(--bad)}
+.btn.danger:hover:not(:disabled){filter:none;background:var(--bad);color:#fff}
+.btn.wide{flex:1}
+.btn:disabled{opacity:.4;cursor:default}
+.spin{width:16px;height:16px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 form[data-job=databricks] [data-j=erp_sync],form[data-job=erp_sync] [data-j=databricks]{display:none}
-.confirm{padding:12px 0;display:grid;gap:10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.confirm[hidden]{display:none}
-.err{margin:0;color:var(--bad);min-height:0}
+form[data-job=erp_sync]:not([data-push]) [data-j=conn]{display:none} /* connection fields: Databricks task, or ERP task with the push switched on */
+.err{margin:0;color:var(--bad);padding:0 4px;font-size:14px}
 .err:empty{display:none}
 
+/* confirmation sheets (iOS alert on a laptop, bottom sheet on a phone) over a blurred backdrop */
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgb(8 10 12/.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);animation:fade .25s ease}
+.modal[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.sheet{width:min(360px,100%);padding:24px 20px 18px;border-radius:28px;background:var(--pop);-webkit-backdrop-filter:blur(40px) saturate(1.8);backdrop-filter:blur(40px) saturate(1.8);border:1px solid var(--edge);box-shadow:0 40px 90px -24px rgb(0 0 0/.55);text-align:center;animation:sheet .35s var(--ease)}
+@keyframes sheet{from{opacity:0;transform:scale(.92) translateY(8px)}}
+.sheet h3{margin:0 0 6px;font-size:18px;font-weight:650}
+.sheet p{margin:0 0 20px;color:var(--mut);font-size:14.5px}
+.sheet .row{display:grid;grid-template-columns:1fr 1fr}
+@media(max-width:560px){.modal{place-items:end center;padding:10px}.sheet{width:100%;animation-name:rise}@keyframes rise{from{transform:translateY(40%);opacity:0}}}
+
 .logcol{position:relative;min-height:420px}  /* the box is taken out of flow, so a long log can never stretch the page: this column is as tall as the form */
-.logbox{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column}
-.loghead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.logbox{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;border-radius:22px}
+.loghead{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
 .loghead h2{margin:0}
-pre{margin:0;padding:14px 16px;flex:1;overflow:auto;background:var(--log-bg);font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;min-height:0}
+pre{margin:0;padding:14px 18px;flex:1;overflow:auto;background:var(--log-bg);font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;min-height:0}
 pre .l-step{font-weight:650;color:var(--fg)}
 pre .l-ok{color:var(--ok)} pre .l-warn{color:var(--warn)} pre .l-bad{color:var(--bad);font-weight:600}
 pre .l-dim{color:var(--mut)}
 .blank{flex:1;min-height:0;display:grid;place-content:center;gap:6px;text-align:center;color:var(--mut);padding:32px;background:var(--log-bg)}
-.blank b{color:var(--fg);font-weight:600}
+.blank b{color:var(--fg);font-weight:600;font-size:16px}
 .blank[hidden],pre[hidden]{display:none}
 
-.bye{position:fixed;inset:0;z-index:50;display:grid;place-content:center;text-align:center;gap:6px;padding:24px;color:var(--fg);background:var(--glass);-webkit-backdrop-filter:blur(40px) saturate(1.5);backdrop-filter:blur(40px) saturate(1.5)}
-.bye[hidden]{display:none}.bye b{font-size:18px}.bye span{color:var(--mut)}
-@media(max-width:560px){header{flex-wrap:wrap}.grid2,.dates{grid-template-columns:1fr}form{padding:2px 16px 18px}}
+.bye{position:fixed;inset:0;z-index:90;display:grid;place-content:center;text-align:center;gap:6px;padding:24px;color:var(--fg);background:var(--glass);-webkit-backdrop-filter:blur(40px) saturate(1.5);backdrop-filter:blur(40px) saturate(1.5)}
+.bye[hidden]{display:none}.bye b{font-size:20px}.bye span{color:var(--mut)}
+@media(max-width:560px){header{flex-wrap:wrap}h1{font-size:21px}.grid2,.dates{grid-template-columns:1fr}.logcol{min-height:320px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
 
@@ -194,35 +234,52 @@ pre .l-dim{color:var(--mut)}
 <header>
   <div>
     <h1>ERP sync</h1>
-    <p class="sub">SQL Account to Azure Data Lake</p>
+    <p class="sub">SQL Account to Azure to Databricks</p>
   </div>
   <div class="top"><div class="status" id="status" data-s="idle" role="status"><i></i><span>Idle</span></div>
-    <button type="button" class="btn quit" id="theme" aria-label="Switch to dark mode"><svg><use href="#i-moon"/></svg></button>
-    <button type="button" class="btn quit" id="quit"><svg><use href="#i-power"/></svg><span>Quit</span></button></div>
+    <button type="button" class="icon tip-b tip-r" id="theme" aria-label="Switch to dark mode" data-tip="Switch light or dark mode"><svg><use href="#i-moon"/></svg></button>
+    <button type="button" class="icon quit tip-b tip-r" id="quit" aria-label="Quit the app" data-tip="Quit the app. A run in progress is stopped first."><svg><use href="#i-power"/></svg></button></div>
 </header>
 
 <div class="bye" id="bye" hidden role="alert"><b>App closed</b><span>The sync app has stopped. You can close this tab.</span></div>
+
+<div class="modal" id="qm" hidden role="alertdialog" aria-modal="true" aria-labelledby="qt" aria-describedby="qmsg">
+  <div class="sheet">
+    <h3 id="qt">Quit the app?</h3>
+    <p id="qmsg"></p>
+    <div class="row"><button type="button" class="btn" id="qno">Cancel</button><button type="button" class="btn danger" id="qyes" style="background:var(--bad);color:#fff">Quit</button></div>
+  </div>
+</div>
+
 <main>
 <form id="f" autocomplete="off" novalidate data-job="erp_sync">
+
+  <div class="modal" id="confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="ct" aria-describedby="ask">
+    <div class="sheet">
+      <h3 id="ct">Start this run?</h3>
+      <p id="ask"></p>
+      <div class="row"><button type="button" class="btn" id="no">Cancel</button><button type="button" class="btn primary" id="yes">Start</button></div>
+    </div>
+  </div>
 
   <section>
     <h2>Task</h2>
     <div class="seg" role="radiogroup" aria-label="Task">
-      <label><input type="radio" name="job" value="erp_sync" checked><span>ERP to Azure<small>Pull from SQL Account</small></span></label>
-      <label><input type="radio" name="job" value="databricks"><span>Azure to Databricks<small>Push erp_raw tables</small></span></label>
+      <label data-tip="Read records from SQL Account and save them as files in Azure."><input type="radio" name="job" value="erp_sync" checked><span>ERP to Azure<small>Pull from SQL Account</small></span></label>
+      <label data-tip="Merge the files already in Azure into the Databricks tables."><input type="radio" name="job" value="databricks"><span>Azure to Databricks<small>Push tables</small></span></label>
     </div>
   </section>
 
   <section data-j="erp_sync">
     <h2>Mode</h2>
     <div class="seg" role="radiogroup" aria-label="Mode">
-      <label><input type="radio" name="mode" value="check"><span>Check<small>Test access only</small></span></label>
-      <label><input type="radio" name="mode" value="sync"><span>Sync<small>Copy data</small></span></label>
+      <label data-tip="Safe test. Checks the ERP and Azure sign-in and writes one tiny test file."><input type="radio" name="mode" value="check"><span>Check<small>Test access only</small></span></label>
+      <label data-tip="Copy the chosen tables to Azure. This writes files."><input type="radio" name="mode" value="sync"><span>Sync<small>Copy data</small></span></label>
     </div>
   </section>
 
-  <section>
-    <h2>Tables</h2>
+  <section class="z4">
+    <h2>Tables <i class="i" tabindex="0" data-tip="Pick the tables to use. Master data are lists such as customers. Documents are invoices, orders and so on. Line items follow their table.">?</i></h2>
     <div class="combo" id="combo">
       <button type="button" class="trigger" id="trig" aria-haspopup="listbox" aria-expanded="false" aria-controls="pop">
         <span class="val" id="val"></span>
@@ -240,8 +297,8 @@ pre .l-dim{color:var(--mut)}
     </div>
   </section>
 
-  <section data-j="erp_sync">
-    <h2>Period</h2>
+  <section class="z3" data-j="erp_sync">
+    <h2>Period <i class="i" tabindex="0" data-tip="Only records dated in this period are read, changed or deleted. Leave From empty for the full history.">?</i></h2>
     <div class="dates">
       <div class="field"><span class="lab" id="fromL">From</span>
         <input type="hidden" name="date_from" id="from">
@@ -261,10 +318,10 @@ pre .l-dim{color:var(--mut)}
       </div>
     </div>
     <div class="presets" role="group" aria-label="Quick periods">
-      <button type="button" class="pill" data-p="yesterday">Yesterday</button>
-      <button type="button" class="pill" data-p="7">Last 7 days</button>
-      <button type="button" class="pill" data-p="month">This month</button>
-      <button type="button" class="pill" data-p="full">Full history</button>
+      <button type="button" class="pill" data-p="yesterday" data-tip="Set both dates to yesterday">Yesterday</button>
+      <button type="button" class="pill" data-p="7" data-tip="The last 7 days, including today">Last 7 days</button>
+      <button type="button" class="pill" data-p="month" data-tip="From the 1st of this month until today">This month</button>
+      <button type="button" class="pill" data-p="full" data-tip="No dates. Copies everything. This can take hours.">Full history</button>
     </div>
     <span class="hint" id="phint"></span>
     <label class="check"><input type="checkbox" name="full_refresh"><span>Re-fetch everything in the period<span class="hint">Even records that have not changed. Slower.</span></span></label>
@@ -272,27 +329,33 @@ pre .l-dim{color:var(--mut)}
 
   <section>
     <details>
-      <summary><svg><use href="#i-right"/></svg>Advanced</summary>
-      <div data-j="databricks">
+      <summary><svg><use href="#i-right"/></svg>Advanced<small>for admins</small></summary>
+      <div data-j="erp_sync">
+        <h3>After saving to Azure</h3>
+        <label class="check" style="margin-top:0" data-tip="Off: files are saved to Azure only; load Databricks later with the other task. On: when the Azure files are saved, the same tables are merged into Databricks."><input type="checkbox" name="push_databricks"><span>Also push to Databricks<span class="hint">Runs after the Azure files are saved. Tables that failed are skipped.</span></span></label>
+      </div>
+      <div data-j="conn">
         <h3>Databricks</h3>
         <div class="grid2">
-          <label class="field"><span class="lab">Catalog</span><input name="catalog"></label>
-          <label class="field"><span class="lab">Schema</span><input name="schema"></label>
+          <label class="field"><span class="lab">Catalog<i class="i" tabindex="0" data-tip="The Unity Catalog that holds the tables.">?</i></span><input name="catalog"></label>
+          <label class="field"><span class="lab">Schema<i class="i" tabindex="0" data-tip="The schema inside the catalog. Tables are merged here.">?</i></span><input name="schema"></label>
         </div>
-        <label class="field" style="margin-top:14px"><span class="lab">Workspace host</span><input name="host"></label>
+        <label class="field" style="margin-top:14px"><span class="lab">Workspace host<i class="i" tabindex="0" data-tip="Your Databricks address, like adb-123.8.azuredatabricks.net. Only this host receives your token.">?</i></span><input name="host"></label>
+      </div>
+      <div data-j="databricks">
         <label class="field"><span class="lab">Source folder</span><input name="source"><span class="hint">Top-level erp_raw files only. The firebird, backup and staging folders are skipped.</span></label>
       </div>
       <div data-j="erp_sync">
         <h3>Speed and limits</h3>
         <div class="grid2">
-          <label class="field"><span class="lab">ERP connections</span><input type="number" name="max_workers" min="1"><span class="hint">ERP allows 26, shared with staff</span></label>
-          <label class="field"><span class="lab">Save every</span><input type="number" name="chunk_size" min="1"><span class="hint">records</span></label>
-          <label class="field"><span class="lab">Pause per request</span><input type="number" name="pause_seconds" min="0"><span class="hint">seconds</span></label>
-          <label class="field"><span class="lab">Wait on limit</span><input type="number" name="limit_wait_minutes" min="0"><span class="hint">minutes, 0 = stop</span></label>
-          <label class="field"><span class="lab">Re-check recent lines</span><input type="number" name="recheck_days" min="0"><span class="hint">days, 1 ERP call per order</span></label>
-          <label class="field"><span class="lab">Delete guard</span><input type="number" name="delete_guard_pct" min="0" max="100"><span class="hint">% of records the ERP must return</span></label>
+          <label class="field"><span class="lab">ERP connections<i class="i" tabindex="0" data-tip="How many requests run at once, 1 to 10. The ERP allows 26 in total, shared with staff. Higher is faster but can lock staff out.">?</i></span><input type="number" name="max_workers" min="1" max="10"></label>
+          <label class="field"><span class="lab">Save every<i class="i" tabindex="0" data-tip="Records per saved chunk. If a run stops, it resumes from the last saved chunk.">?</i></span><input type="number" name="chunk_size" min="1"><span class="hint">records</span></label>
+          <label class="field"><span class="lab">Pause per request<i class="i" tabindex="0" data-tip="Seconds to wait before each ERP request. A longer pause is gentler on the ERP.">?</i></span><input type="number" name="pause_seconds" min="0"><span class="hint">seconds</span></label>
+          <label class="field"><span class="lab">Wait on limit<i class="i" tabindex="0" data-tip="If the ERP says its connection limit is reached: 0 stops at once. A number waits that many minutes, then tries again, up to 3 times.">?</i></span><input type="number" name="limit_wait_minutes" min="0"><span class="hint">minutes, 0 = stop</span></label>
+          <label class="field"><span class="lab">Re-check recent lines<i class="i" tabindex="0" data-tip="Also re-read the line items of documents dated in the last N days. Catches edits to lines only. Costs one ERP call per document.">?</i></span><input type="number" name="recheck_days" min="0"><span class="hint">days</span></label>
+          <label class="field"><span class="lab">Delete guard<i class="i" tabindex="0" data-tip="Records missing from the ERP are deleted from Azure only if the ERP returned at least this percent of what is stored. Protects against a bad or empty answer.">?</i></span><input type="number" name="delete_guard_pct" min="1" max="100"><span class="hint">% the ERP must return</span></label>
         </div>
-        <label class="field" style="margin-top:14px"><span class="lab">History starts</span><input name="history_start"><span class="hint">YYYY-MM-DD or auto</span></label>
+        <label class="field" style="margin-top:14px"><span class="lab">History starts<i class="i" tabindex="0" data-tip="First date for a full-history copy. Use auto to find it from the oldest record.">?</i></span><input name="history_start"><span class="hint">YYYY-MM-DD or auto</span></label>
         <h3>Azure storage</h3>
         <div class="grid2">
           <label class="field"><span class="lab">Account</span><input name="storage_account"></label>
@@ -301,7 +364,7 @@ pre .l-dim{color:var(--mut)}
         </div>
         <h3>ERP API</h3>
         <div class="grid2">
-          <label class="field"><span class="lab">Keychain service</span><input name="keychain_service"></label>
+          <label class="field"><span class="lab">Keychain service<i class="i" tabindex="0" data-tip="Where your ERP keys are stored in the macOS Keychain.">?</i></span><input name="keychain_service"></label>
           <label class="field"><span class="lab">Host</span><input name="api_host"></label>
           <label class="field"><span class="lab">Region</span><input name="api_region"></label>
           <label class="field"><span class="lab">Service</span><input name="api_service"></label>
@@ -310,15 +373,11 @@ pre .l-dim{color:var(--mut)}
     </details>
   </section>
 
-  <div class="actions">
+  <div class="actions" id="actions">
     <p class="summary" id="sum"></p>
-    <div class="confirm" id="confirm" hidden>
-      <span id="ask"></span>
-      <div class="row"><button type="button" class="btn primary" id="yes">Start sync</button><button type="button" class="btn" id="no">Cancel</button></div>
-    </div>
     <div class="row" id="bar">
-      <button type="submit" class="btn primary" id="run"><svg><use href="#i-play"/></svg><span>Run</span></button>
-      <button type="button" class="btn danger" id="stop" disabled><svg><use href="#i-stop"/></svg>Stop</button>
+      <button type="submit" class="btn primary wide" id="run" data-tip="Start. You will be asked to confirm."><svg><use href="#i-play"/></svg><span>Run</span></button>
+      <button type="button" class="btn danger" id="stop" disabled data-tip="Stop this run. The app stays open."><svg><use href="#i-stop"/></svg>Stop</button>
     </div>
     <p class="err" id="err" role="alert"></p>
   </div>
@@ -357,15 +416,15 @@ paintTheme();
 fetch('/api/config').then(r=>r.json()).then(({settings,dbx,modules})=>{
   kinds=modules;
   order=Object.keys(modules).sort((a,b)=>(modules[a]==='document')-(modules[b]==='document')||a.localeCompare(b));
-  const w=String(settings.modules).split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
-  (w[0]==='all'?order:w.filter(m=>m in modules)).forEach(m=>sel.add(m));
+  // no table is selected at start: the user picks them
   for(const [k,v] of Object.entries({...dbx,...settings})){
     const e=f.elements[k]; if(!e||k==='modules'||k==='only')continue;
     if(e.type==='checkbox')e.checked=v;
     else if(e instanceof RadioNodeList)e.value=v;
-    else if(k.startsWith('date_'))e.value=v==='yesterday'?addDays(-1):v;
+    else if(k.startsWith('date_'))e.value=addDays(-1); // the app always opens on yesterday
     else e.value=v;
   }
+  f.dataset.push=f.elements.push_databricks.checked?'1':''; if(!f.dataset.push)delete f.dataset.push;
   render(); syncDates();
 });
 
@@ -377,7 +436,7 @@ function render(){
     const items=order.filter(m=>kinds[m]===kind&&m.includes(q)); if(!items.length)continue;
     shown+=items.length;
     const on=items.filter(m=>sel.has(m)).length;
-    html+=`<div class="grp"><span>${label}</span><span>${on}/${items.length}</span></div>`;
+    html+=`<div class="grp"><span>${label}</span><span>${on}/${items.length}<button type="button" class="link" data-g="${kind}">${on===items.length?'Clear':'Select all'}</button></span></div>`;
     html+=items.map(m=>`<label class="opt"><input type="checkbox" value="${m}"${sel.has(m)?' checked':''}>${esc(m)}</label>`).join('');
   }
   $('#list').innerHTML=html||'<div class="empty">No table matches</div>';
@@ -388,7 +447,14 @@ function render(){
     :names.slice(0,4).map(m=>`<span class="chip">${esc(m)}</span>`).join('')+(names.length>4?`<span class="chip">+${names.length-4}</span>`:'');
 }
 $('#list').onchange=e=>{e.target.checked?sel.add(e.target.value):sel.delete(e.target.value);render();summary()};
-const visible=()=>[...$('#list input')].map(c=>c.value);
+const visible=()=>[...document.querySelectorAll('#list input')].map(c=>c.value);
+$('#list').onclick=e=>{ // section button: select every table of that section (matching the search), or clear them if all are selected
+  const g=e.target.dataset.g; if(!g)return;
+  const items=order.filter(m=>kinds[m]===g&&m.includes($('#q').value.trim().toLowerCase()));
+  const all=items.every(m=>sel.has(m));
+  items.forEach(m=>all?sel.delete(m):sel.add(m)); render(); summary();
+  $(`#list [data-g="${g}"]`)?.focus(); // render replaced the button the keyboard was on
+};
 $('#all').onclick=()=>{visible().forEach(m=>sel.add(m));render();summary()};
 $('#none').onclick=()=>{visible().forEach(m=>sel.delete(m));render();summary()};
 $('#q').oninput=render;
@@ -458,7 +524,7 @@ $('#calToday').onclick=()=>{setDate(cal.which,iso(new Date()));closeCal()};
 $('#calClear').onclick=()=>{setDate(cal.which,'');closeCal()};
 document.addEventListener('mousedown',e=>{if(!$('#cal').hidden&&!e.target.closest('.dates'))closeCal()});
 $('.dates').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cal').hidden){closeCal();$('#'+cal.which+'Btn').focus()}});
-f.addEventListener('change',e=>{if(e.target.name==='mode')summary()});
+f.addEventListener('change',e=>{if(e.target.name==='mode')summary();if(e.target.name==='push_databricks'){e.target.checked?f.dataset.push='1':delete f.dataset.push;summary()}});
 
 const job=()=>f.elements.job.value;
 f.addEventListener('change',e=>{if(e.target.name==='job'){f.dataset.job=job();showErr('');$('#no').click();summary()}});
@@ -472,7 +538,7 @@ function summary(){
   $('#phint').textContent=from?'':'No start date: the full history is copied.';
   const per=!from?'full history':from===to?from:`${from} to ${to}`;
   $('#sum').innerHTML=b.mode==='check'?'<b>Check</b>: tests ERP and Azure access, writes one tiny test file.'
-    :`<b>Sync</b> ${n} table${n===1?'':'s'} · ${per}`;
+    :`<b>Sync</b> ${n} table${n===1?'':'s'} · ${per}${b.push_databricks?' · then push to Databricks':''}`;
   $('#run span').textContent=b.mode==='check'?'Run check':'Run sync';
 }
 
@@ -494,12 +560,12 @@ f.onsubmit=ev=>{
   const dbx=b.job==='databricks';
   if((dbx||b.mode==='sync')&&!sel.size)return showErr('Pick at least one table.');
   if(dbx||b.mode==='sync'){
-    $('#ask').textContent=$('#sum').textContent+(dbx?'. Adds missing rows and updates newer ones in shared tables. Never deletes.':'. This writes to Azure.');
-    $('#yes').textContent=dbx?'Start load':'Start sync';
-    $('#confirm').hidden=false; $('#bar').hidden=true; $('#yes').focus();
+    $('#ask').textContent=$('#sum').textContent+(dbx?'. Adds missing rows, updates newer ones and deletes rows that left the file (only if the file has at least 90% of the rows now in the table).':(b.push_databricks?'. This writes to Azure, then merges the same tables into Databricks (adds, updates and deletes rows).':'. This writes to Azure.'));
+    $('#yes').textContent=dbx?'Start load':'Start sync'; $('#ct').textContent=dbx?'Start this load?':'Start this sync?';
+    $('#confirm').hidden=false; $('#yes').focus();
   }else go();
 };
-$('#no').onclick=()=>{$('#confirm').hidden=true;$('#bar').hidden=false;$('#run').focus()};
+$('#no').onclick=()=>{$('#confirm').hidden=true;$('#run').focus()};
 $('#yes').onclick=()=>{$('#no').click();go()};
 async function go(){
   const r=await fetch('/api/run',{method:'POST',body:JSON.stringify(body())});
@@ -507,15 +573,19 @@ async function go(){
   $('#log').textContent=''; pos=0; poll();
 }
 $('#stop').onclick=async()=>{await fetch('/api/stop',{method:'POST'});setStatus('running','Stopping');$('#stop').disabled=true};
-let armed;
-$('#quit').onclick=async()=>{
-  const q=$('#quit'), running=$('#stop').disabled===false;
-  if(!armed){armed=setTimeout(()=>{armed=0;q.classList.remove('armed');q.lastElementChild.textContent='Quit'},4000);
-    q.classList.add('armed');q.lastElementChild.textContent=running?'Stop run and quit?':'Click to quit';return}
-  clearTimeout(armed);clearTimeout(timer);q.disabled=true;q.lastElementChild.textContent='Closing…';
+// quit sheet: asks first; a run in progress is stopped by the server before it closes
+$('#quit').onclick=()=>{
+  $('#qmsg').textContent=$('#stop').disabled?'The app closes. Start it again with: uv run python app.py':'A run is in progress. It is stopped first, then the app closes.';
+  $('#qm').hidden=false; $('#qno').focus();
+};
+$('#qno').onclick=()=>{$('#qm').hidden=true;$('#quit').focus()};
+$('#qyes').onclick=async()=>{
+  clearTimeout(timer); $('#qm').hidden=true;
   await fetch('/api/quit',{method:'POST'}).catch(()=>{});
   $('#bye').hidden=false;
 };
+for(const m of ['#qm','#confirm'])$(m).addEventListener('mousedown',e=>{if(e.target===$(m))$(m===('#qm')?'#qno':'#no').click()}); // tap outside the sheet = cancel
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#qm').hidden)$('#qno').click();else if(!$('#confirm').hidden)$('#no').click()});
 
 /* ---------- output ---------- */
 function line(t){

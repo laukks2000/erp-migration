@@ -23,6 +23,7 @@ NAME = re.compile(r"\w+")  # catalog/schema go into SQL text: letters, digits, u
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2}|yesterday|auto)?")
 RUN = {"proc": None, "log": [], "done": threading.Event(), "code": None}  # one run at a time
 RUN["done"].set()
+LIMITS = {"max_workers": (1, 10), "delete_guard_pct": (1, 100)}  # the ERP allows 26 connections, shared with staff; guard 0 = no guard
 HOST = re.compile(r"[\w.-]+\.azuredatabricks\.net")  # the token is sent to this host: never anything else
 
 
@@ -43,8 +44,9 @@ def clean(job, raw):
             v = v is True
         elif isinstance(default, int):
             v = int(v)
-            if v < 0:
-                raise ValueError(f"{k} must be 0 or more")
+            lo, hi = LIMITS.get(k, (0, 10**9))
+            if not lo <= v <= hi:
+                raise ValueError(f"{k} must be {lo} to {hi}")
         else:
             v = str(v).strip()
         if k in ("date_from", "date_to", "history_start") and not DATE.fullmatch(v):
@@ -53,14 +55,14 @@ def clean(job, raw):
     if job == "erp_sync":
         if cfg["mode"] not in ("check", "sync"):
             raise ValueError("mode must be check or sync")
+        if cfg["mode"] == "sync" and not cfg["modules"]:
+            raise ValueError("pick at least one table")
+        if cfg["push_databricks"]:
+            cfg.update(conn(raw))
         return cfg
-    for k in ("catalog", "schema"):
-        if not NAME.fullmatch(cfg[k]):
-            raise ValueError(f"{k}: letters, digits and _ only")
+    cfg.update(conn(raw))
     if not cfg["source"].startswith("abfss://"):
         raise ValueError("source must start with abfss://")
-    if not HOST.fullmatch(cfg["host"]):
-        raise ValueError("host must look like adb-123.8.azuredatabricks.net")
     wanted = str(raw.get("modules", "ALL")).strip()  # the page picks ERP modules; the files are the header + its line tables
     mods = [] if wanted.upper() == "ALL" else [m.strip().lower() for m in wanted.split(",") if m.strip()]
     if wanted.upper() != "ALL" and not mods:
@@ -72,8 +74,19 @@ def clean(job, raw):
     return cfg
 
 
+def conn(raw):
+    """Databricks catalog, schema and host from the form. They go into SQL text and the token goes to the host: check them."""
+    out = {k: str(raw.get(k, dl.SETTINGS[k])).strip() for k in ("catalog", "schema", "host")}
+    for k in ("catalog", "schema"):
+        if not NAME.fullmatch(out[k]):
+            raise ValueError(f"{k}: letters, digits and _ only")
+    if not HOST.fullmatch(out["host"]):
+        raise ValueError("host must look like adb-123.8.azuredatabricks.net")
+    return out
+
+
 def start(job, cfg):
-    code = f"import sys,json,{JOBS[job].__name__} as m; m.main({{**m.SETTINGS, **json.loads(sys.argv[1])}})"
+    code = f"import signal,sys,json,{JOBS[job].__name__} as m; signal.signal(signal.SIGINT, signal.default_int_handler); m.main({{**m.SETTINGS, **json.loads(sys.argv[1])}})"
     p = subprocess.Popen(
         [sys.executable, "-u", "-c", code, json.dumps(cfg)],
         cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -107,6 +120,7 @@ class H(BaseHTTPRequestHandler):
         b = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")  # the page is edited often: never show an old copy
         self.end_headers()
         self.wfile.write(b)
 
@@ -116,7 +130,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/api/config":
             self.send({"settings": es.SETTINGS, "dbx": dl.SETTINGS, "modules": CATALOG})
         elif self.path.startswith("/api/log"):
-            n = int(self.path.partition("from=")[2] or 0)
+            n = self.path.partition("from=")[2]
+            n = int(n) if n.isdigit() else 0
             busy, log = running(), RUN["log"]  # read "running" first: if it is False the log is complete
             self.send({"lines": log[n:], "next": len(log), "running": busy, "code": None if busy else RUN["code"]})
         else:
@@ -132,6 +147,9 @@ class H(BaseHTTPRequestHandler):
             if self.path == "/api/stop":
                 if busy and p.poll() is None:
                     p.send_signal(signal.SIGINT)  # not kill: lets erp_sync release its Azure lock
+                    t = threading.Timer(20, lambda: p.poll() is None and p.kill())
+                    t.daemon = True  # a normal thread would keep the app alive up to 20 s after Quit
+                    t.start()  # shortcut: stuck in a network call, kill it; the Azure lock then stays until its 24 h timeout
                 return self.send({"ok": True})
             if self.path == "/api/quit":
                 self.send({"ok": True})
@@ -166,7 +184,11 @@ def _selftest():
     assert bad("databricks", {"modules": "customer", "host": "evil.example.com"})
     assert bad("databricks", {"modules": "customer", "source": "https://x"})
     assert bad("databricks", {"modules": "nope"}) and bad("databricks", {"modules": " , "}) and bad("nope", {})
-    assert bad("erp_sync", {"mode": "x"}) and bad("erp_sync", {"max_workers": -1}) and bad("erp_sync", {"date_from": "bad"})
+    assert bad("erp_sync", {"mode": "sync", "modules": " "}) and not bad("erp_sync", {"mode": "check", "modules": ""})
+    assert bad("erp_sync", {"mode": "sync", "modules": "customer", "push_databricks": True, "host": "evil.example.com"})
+    assert ok("erp_sync", {"mode": "sync", "modules": "customer", "push_databricks": True})["catalog"] == dl.SETTINGS["catalog"]
+    assert "catalog" not in ok("erp_sync", {"mode": "sync", "modules": "customer", "host": "evil.example.com"})  # not pushing: host unused
+    assert bad("erp_sync", {"mode": "x"}) and bad("erp_sync", {"max_workers": -1}) and bad("erp_sync", {"max_workers": 0}) and bad("erp_sync", {"max_workers": 500}) and bad("erp_sync", {"delete_guard_pct": 0}) and bad("erp_sync", {"date_from": "bad"})
     assert ok("databricks", {"modules": "salesorder"})["only"] == "salesorder,salesorder_sdsdocdetail"
     assert ok("databricks", {"modules": "ALL"})["only"] == ""
     assert not running()  # nothing started yet
@@ -178,3 +200,4 @@ if __name__ == "__main__":
         sys.exit(_selftest())
     print("Open http://127.0.0.1:8765  (Ctrl+C to quit)")
     ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+    
