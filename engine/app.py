@@ -21,16 +21,29 @@ CATALOG = {k: v["kind"] for k, v in ALL_MODULES.items() if v["kind"] != "report"
 JOBS = {"erp_sync": es, "databricks": dl}
 NAME = re.compile(r"\w+")  # catalog/schema go into SQL text: letters, digits, underscore only
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2}|yesterday|auto)?")
-RUN = {"proc": None, "log": [], "done": threading.Event(), "code": None}  # one run at a time
+RUN = {"procs": [], "stop": threading.Event(), "log": [], "done": threading.Event(), "code": None}  # one run at a time
 RUN["done"].set()
-LIMITS = {"max_workers": (1, 10), "delete_guard_pct": (1, 100)}  # the ERP allows 26 connections, shared with staff; guard 0 = no guard
+LIMITS = {"max_workers": (1, 10), "delete_guard_pct": (1, 100)}  # guard 0 = no guard
+MAX_CONNECTIONS = 10  # tasks x workers per task; the ERP allows 26, shared with staff
 HOST = re.compile(r"[\w.-]+\.azuredatabricks\.net")  # the token is sent to this host: never anything else
 
 
 def running():
     """True until the run has exited AND its last output line is in the log."""
     return not RUN["done"].is_set()
-LOCK = threading.Lock()
+LOCK = threading.Lock()  # one POST at a time
+PROCS = threading.Lock()  # so that nothing new starts once a stop was asked
+
+
+def tables(modules):
+    """The picked tables, each one once: two tasks must never work on the same table."""
+    if modules.upper() == "ALL":  # same order as erp_sync.main
+        return sorted(CATALOG, key=lambda m: (CATALOG[m] == "document", m))
+    out = list(dict.fromkeys(m.strip().lower() for m in modules.split(",") if m.strip()))
+    unknown = [m for m in out if m not in CATALOG]
+    if unknown or not out:
+        raise ValueError(f"unknown tables: {unknown}" if unknown else "pick at least one table")
+    return out
 
 
 def clean(job, raw):
@@ -57,6 +70,11 @@ def clean(job, raw):
             raise ValueError("mode must be check or sync")
         if cfg["mode"] == "sync" and not cfg["modules"]:
             raise ValueError("pick at least one table")
+        cfg["tasks"] = int(raw.get("tasks", 1))  # the web form's own setting: tables pulled at the same time
+        if cfg["tasks"] < 1 or cfg["tasks"] * cfg["max_workers"] > MAX_CONNECTIONS:
+            raise ValueError(f"tasks x workers per task must be 1 to {MAX_CONNECTIONS}")
+        if cfg["mode"] == "sync" and cfg["tasks"] > 1:
+            cfg["modules"] = ",".join(tables(cfg["modules"]))
         if cfg["push_databricks"]:
             cfg.update(conn(raw))
         return cfg
@@ -85,38 +103,122 @@ def conn(raw):
     return out
 
 
-def start(job, cfg):
+def spawn(job, cfg):
+    """Start one job as its own process; None if a stop was asked."""
     # Stop = SIGINT. The job's own `finally` blocks run (erp_sync releases its Azure lock), then we leave at once:
     # without os._exit Python waits for the busy worker threads and Stop would look dead for minutes.
     code = (f"import os,signal,sys,json,{JOBS[job].__name__} as m\n"
             "signal.signal(signal.SIGINT, signal.default_int_handler)\n"  # a launcher in the background hands us SIGINT ignored
             "try: m.main({**m.SETTINGS, **json.loads(sys.argv[1])})\n"
             "except KeyboardInterrupt: print('\\nStopped.', flush=True); os._exit(130)")
-    p = subprocess.Popen(
-        [sys.executable, "-u", "-c", code, json.dumps(cfg)],
-        cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-    )
+    with PROCS:
+        if RUN["stop"].is_set():
+            return None
+        p = subprocess.Popen(
+            [sys.executable, "-u", "-c", code, json.dumps(cfg)],
+            cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        RUN["procs"].append(p)
+    return p
+
+
+def interrupt(p):
+    """One SIGINT per job (a second one could cut its lock release short), then kill it if it hangs."""
+    if p.poll() is not None or getattr(p, "interrupted", False):
+        return
+    p.interrupted = True
+    p.send_signal(signal.SIGINT)  # not kill: lets erp_sync release its Azure lock
+    t = threading.Timer(20, lambda: p.poll() is None and p.kill())
+    t.daemon = True  # a normal thread would keep the app alive up to 20 s after Quit
+    t.start()  # shortcut: stuck in a network call, kill it; the Azure lock then stays until its 24 h timeout
+
+
+def stop(spare=None):
+    """Start nothing new and end every running job (except `spare`, which is already ending)."""
+    with PROCS:
+        RUN["stop"].set()
+        for p in RUN["procs"]:
+            if p is not spare:
+                interrupt(p)
+
+
+def pump(p, label="", on_full=None):
+    """Copy a job's output into the log until it ends; returns its exit code (130 if it never started)."""
+    if not p:
+        return 130
+    for line in p.stdout:
+        RUN["log"].append(label + line)
+        if on_full and line.startswith("STOPPED:"):  # erp_sync: the ERP has no connection left
+            on_full(p)
+    return p.wait()
+
+
+def parallel(cfg):
+    """`tasks` tables at a time, one erp_sync process each, then one Databricks push for those that succeeded."""
+    names = cfg["modules"].split(",")
+    todo, codes, full = list(names), {}, threading.Event()
+
+    def erp_full(p):
+        full.set()
+        stop(spare=p)
+
+    def task():
+        while not RUN["stop"].is_set():
+            try:
+                m = todo.pop(0)
+            except IndexError:
+                return
+            codes[m] = pump(spawn("erp_sync", {**cfg, "modules": m, "push_databricks": False}), f"[{m}] ", erp_full)
+            if codes[m] in (130, -signal.SIGINT):
+                RUN["stop"].set()  # Stop or Ctrl+C reached the job: start nothing more
+
+    threads = [threading.Thread(target=task, daemon=True) for _ in range(cfg["tasks"])]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    ok = [m for m in names if codes.get(m) == 0]
+    failed = [m for m in names if m not in ok]
+    if cfg["push_databricks"] and ok:
+        dcfg = {**{k: cfg[k] for k in ("catalog", "schema", "host")}, "only": es.push_tables(ALL_MODULES, ok),
+                "source": f"abfss://{cfg['container']}@{cfg['storage_account']}.dfs.core.windows.net/{cfg['base_path']}"}
+        p = spawn("databricks", dcfg)
+        if not p:
+            RUN["log"].append(f"\nWARNING: not pushed to Databricks: {ok}. Use the Azure to Databricks task.\n")
+        else:
+            RUN["log"].append("\nPushing to Databricks ...\n")
+            if pump(p) != 0:
+                failed.append("databricks push")
+    if failed:
+        RUN["log"].append(f"\nDid not finish: {failed}. Saved chunks stay in Azure; run again to resume.\n")
+    if RUN["stop"].is_set() and not full.is_set():
+        return 130
+    return 1 if failed else 0
+
+
+def start(job, cfg):
     done = threading.Event()
-    RUN.update(proc=p, log=[], done=done, code=None)
+    RUN.update(procs=[], stop=threading.Event(), log=[], done=done, code=None)
 
-    def pump():
-        for line in p.stdout:
-            RUN["log"].append(line)
-        RUN["code"] = p.wait()
-        RUN["log"].append(f"\n[finished, exit code {RUN['code']}]\n")
-        done.set()
+    def work():
+        try:
+            if job == "erp_sync" and cfg["mode"] == "sync" and cfg["tasks"] > 1:
+                RUN["code"] = parallel(cfg)
+            else:
+                RUN["code"] = pump(spawn(job, cfg))
+        finally:
+            RUN["log"].append(f"\n[finished, exit code {RUN['code']}]\n")
+            done.set()
 
-    threading.Thread(target=pump, daemon=True).start()
+    threading.Thread(target=work, daemon=True).start()
 
 
 def quit_app(server):
-    p = RUN["proc"]
-    if p and p.poll() is None:  # stop the run the safe way first, so its Azure lock is released
-        p.send_signal(signal.SIGINT)
-        try:
-            p.wait(30)
-        except subprocess.TimeoutExpired:
-            p.kill()  # shortcut: lock stays until erp_sync's stale-lock timeout; chunks resume next run
+    if running():  # stop the run the safe way first, so its Azure locks are released
+        stop()
+        if not RUN["done"].wait(30):
+            for p in RUN["procs"]:
+                p.kill()  # shortcut: lock stays until erp_sync's stale-lock timeout; chunks resume next run
     server.shutdown()
 
 
@@ -147,14 +249,10 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}"):
             return self.send({"error": "bad origin"}, code=403)
         with LOCK:
-            p = RUN["proc"]
             busy = running()
             if self.path == "/api/stop":
-                if busy and p.poll() is None:
-                    p.send_signal(signal.SIGINT)  # not kill: lets erp_sync release its Azure lock
-                    t = threading.Timer(20, lambda: p.poll() is None and p.kill())
-                    t.daemon = True  # a normal thread would keep the app alive up to 20 s after Quit
-                    t.start()  # shortcut: stuck in a network call, kill it; the Azure lock then stays until its 24 h timeout
+                if busy:
+                    stop()
                 return self.send({"ok": True})
             if self.path == "/api/quit":
                 self.send({"ok": True})
@@ -193,11 +291,61 @@ def _stop_test():
     t = time.time()
     while not any("ready" in l for l in RUN["log"]) and time.time() - t < 15:
         time.sleep(0.1)
-    RUN["proc"].send_signal(signal.SIGINT)
+    stop()
     stopped = RUN["done"].wait(5)
-    RUN["proc"].kill()  # a failed test must not leave the 30 s job behind
+    RUN["procs"][0].kill()  # a failed test must not leave the 30 s job behind
     assert stopped and RUN["code"] == 130, ("Stop did not end the job", RUN["code"], RUN["log"][-3:])
     del JOBS["stopjob"]
+
+
+def _parallel_test():
+    """Tasks run side by side, each table once; a full ERP or a Stop starts nothing more. Fake jobs, no network."""
+    import os, tempfile, time
+    d = tempfile.mkdtemp()
+    Path(d, "fakeerp.py").write_text(
+        "import sys, time\nfrom pathlib import Path\nSETTINGS = {}\n"
+        "def main(c):\n"
+        "    m, d = c['modules'], Path(c['dir'])\n"
+        "    (d / ('ran.' + m)).touch(exist_ok=False)\n"
+        "    (d / ('live.' + m)).touch()\n"
+        "    print('live', len(list(d.glob('live.*'))), flush=True)\n"
+        "    time.sleep(1 if m == c['full'] else c['sleep'])\n"
+        "    (d / ('live.' + m)).unlink()\n"
+        "    if m == c['full']: print('STOPPED: full', flush=True)\n"
+        "    if m in (c['full'], c['fail']): sys.exit(1)\n")
+    Path(d, "fakedbx.py").write_text("SETTINGS = {}\ndef main(c): print('ONLY', c['only'])\n")
+    sys.path.insert(0, d)
+    os.environ["PYTHONPATH"] = d
+    import fakeerp, fakedbx
+    real = dict(JOBS)
+    JOBS.update(erp_sync=fakeerp, databricks=fakedbx)
+    names = list(CATALOG)[:4]
+
+    def go(sleep, full="", fail="", press_stop=False):
+        run_dir = tempfile.mkdtemp()
+        start("erp_sync", {"mode": "sync", "modules": ",".join(names), "tasks": 2, "push_databricks": True,
+                           "catalog": "c", "schema": "s", "host": "h", "container": "c", "storage_account": "a",
+                           "base_path": "b", "dir": run_dir, "sleep": sleep, "full": full, "fail": fail})
+        t = time.time()
+        while press_stop and sum(" live " in l for l in RUN["log"]) < 2 and time.time() - t < 15:
+            time.sleep(0.1)
+        if press_stop:
+            stop()
+        ended = RUN["done"].wait(20)
+        stop()  # a failed test must not leave jobs behind
+        assert ended, RUN["log"]
+        live = [int(l.split()[-1]) for l in RUN["log"] if " live " in l]
+        pushed = "".join(l for l in RUN["log"] if l.startswith("ONLY"))
+        return RUN["code"], sorted(p.name[4:] for p in Path(run_dir).glob("ran.*")), max(live), pushed
+
+    code, ran, peak, pushed = go(0.5, fail=names[1])
+    assert (code, ran, peak) == (1, sorted(names), 2), (code, ran, peak, RUN["log"])
+    assert pushed.split()[1] == es.push_tables(ALL_MODULES, [names[0], *names[2:]]), pushed
+    code, ran, _, pushed = go(30, full=names[0])
+    assert (code, ran, pushed) == (1, sorted(names[:2]), ""), (code, ran, RUN["log"])
+    code, ran, _, pushed = go(30, press_stop=True)
+    assert (code, ran, pushed) == (130, sorted(names[:2]), ""), (code, ran, RUN["log"])
+    JOBS.update(real)
 
 
 def _selftest():
@@ -219,8 +367,13 @@ def _selftest():
     assert bad("erp_sync", {"mode": "x"}) and bad("erp_sync", {"max_workers": -1}) and bad("erp_sync", {"max_workers": 0}) and bad("erp_sync", {"max_workers": 500}) and bad("erp_sync", {"delete_guard_pct": 0}) and bad("erp_sync", {"date_from": "bad"})
     assert ok("databricks", {"modules": "salesorder"})["only"] == "salesorder,salesorder_sdsdocdetail"
     assert ok("databricks", {"modules": "ALL"})["only"] == ""
+    assert bad("erp_sync", {"tasks": 6, "max_workers": 2}) and bad("erp_sync", {"tasks": 0}) and bad("erp_sync", {"tasks": 11})
+    assert ok("erp_sync", {"mode": "sync", "modules": "customer", "tasks": 5, "max_workers": 2})["tasks"] == 5
+    assert ok("erp_sync", {"mode": "sync", "modules": "customer, customer", "tasks": 2})["modules"] == "customer"
+    assert bad("erp_sync", {"mode": "sync", "modules": "nope", "tasks": 2}) and bad("erp_sync", {"mode": "sync", "modules": ",", "tasks": 2})
     assert not running()  # nothing started yet
     _stop_test()
+    _parallel_test()
     print("selftest OK")
 
 
@@ -228,5 +381,10 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["selftest"]:
         sys.exit(_selftest())
     print("Open http://127.0.0.1:8765  (Ctrl+C to quit)")
-    ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # not inherited as "ignored": Stop also ends a job still starting
+    try:
+        ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+    except KeyboardInterrupt:
+        RUN["stop"].set()  # the jobs got the Ctrl+C too: start no more, and let them release their locks
+        RUN["done"].wait(30)
     

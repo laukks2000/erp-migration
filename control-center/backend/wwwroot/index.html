@@ -1,0 +1,2366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Portal access · AIRPC</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f5f2; --card: #fff; --ink: #152923; --muted: #52665e;
+      --border: #cedbd2; --action: #176249; --action-text: #fff;
+      --soft: #eff5f0; --error: #8c2e23;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      font: 100%/1.5 Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+      background: var(--bg); color: var(--ink);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101c19; --card: #172722; --ink: #e5f2e8; --muted: #b0c6ba;
+      --border: #486557; --action: #a8e9bc; --action-text: #143325;
+      --soft: #203b2f; --error: #ffb9a3;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body, h1, h2, p, dl, dd { margin: 0; }
+    body { min-width: 0; }
+    #login-shell button, #login-shell input { font: inherit; color: inherit; }
+    #login-shell button { cursor: pointer; touch-action: manipulation; }
+    #login-shell button:disabled { cursor: wait; opacity: .6; }
+    #login-shell :focus-visible { outline: 3px solid #d98521; outline-offset: 3px; }
+    #login-shell.wrap { width: min(1150px, calc(100% - 64px)); margin-inline: auto; }
+    #login-shell header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; }
+    #login-shell .brand, #login-shell .tools, #login-shell .mark { display: flex; align-items: center; }
+    #login-shell .brand { gap: 10px; font-size: 1.5rem; font-weight: 800; letter-spacing: -.06em; }
+    #login-shell .brand small { border-inline-start: 1px solid var(--border); padding-inline-start: 14px; margin-inline-start: 2px; font-size: .8rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+    #login-shell .mark { align-items: flex-end; gap: 3px; transform: skew(-15deg); }
+    #login-shell .mark i { width: 6px; background: currentColor; border-radius: 1.5px; height: 14px; }
+    #login-shell .mark i:nth-child(2) { height: 22px; }
+    #login-shell .mark i:nth-child(3) { height: 30px; }
+    #login-shell .tools { gap: 6px; }
+    #login-shell .tools button { min-height: 42px; border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px; background: var(--card); font-size: .82rem; font-weight: 600; }
+    #login-shell main { display: grid; grid-template-columns: 1.05fr 1fr; min-height: 555px; margin: clamp(16px, 5vh, 60px) 0 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); box-shadow: 0 14px 45px #1439250a; overflow: hidden; }
+    #login-shell .signal { position: relative; isolation: isolate; overflow: hidden; padding: clamp(30px, 4.4vw, 66px); background: radial-gradient(ellipse at 95% 0%, #245541, transparent 65%), #12372f; color: #f0f7eb; }
+    #login-shell .signal::after { position: absolute; z-index: -1; content: ""; width: 55%; height: 42%; right: -8%; bottom: -6%; transform: skew(-22deg); border-inline: 20px solid #86bd9c23; background: linear-gradient(to right, transparent 32%, #86bd9c23 32% 43%, transparent 43%); }
+    #login-shell .org, #login-shell .section-label { font: 650 .75rem/1.5 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+    #login-shell .org { display: flex; align-items: center; gap: 10px; color: #c9e5d1; }
+    #login-shell .org::before { content: ""; width: 22px; height: 2px; background: #bdf1c9; }
+    #login-shell h1 { font-size: clamp(2.9rem, 5.1vw, 5rem); line-height: 1.04; letter-spacing: -.06em; font-weight: 580; margin-top: 28px; }
+    #login-shell h1 span { display: block; }
+    #login-shell h1 span + span { color: #bdf1c9; }
+    #login-shell .content { align-self: center; width: 100%; min-width: 0; padding: clamp(28px, 4.4vw, 64px); }
+    #login-shell .section-label { color: var(--action); margin-bottom: 12px; }
+    #login-shell h2 { font-size: clamp(1.7rem, 3.3vw, 2.5rem); line-height: 1.12; letter-spacing: -.045em; font-weight: 700; }
+    #login-shell form { margin-top: 24px; }
+    #login-shell label { display: block; margin-bottom: 6px; font-weight: 650; font-size: .89rem; }
+    #login-shell input { display: block; width: 100%; min-height: 46px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 7px; padding: 10px 12px; background: var(--card); }
+    #login-shell .action { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; border: 0; border-radius: 7px; background: var(--action); color: var(--action-text); padding: 10px 16px; font-weight: 650; }
+    #login-shell .action:hover:enabled { filter: brightness(.94); }
+
+
+
+    #login-shell .message { color: var(--muted); font-size: .9rem; }
+    #login-shell .message:not(:empty) { margin-top: 15px; }
+    #login-shell .message.error { color: var(--error); }
+    @media (max-width: 700px) {
+      #login-shell.wrap { width: min(530px, calc(100% - 28px)); }
+      #login-shell .brand small { display: none; }
+      #login-shell main { grid-template-columns: 1fr; min-height: auto; margin-top: 6px; }
+      #login-shell .signal { padding: 20px 24px 24px; }
+      #login-shell h1 { font-size: clamp(1.65rem, 6.5vw, 2.5rem); margin-top: 10px; }
+      #login-shell h1 span { display: inline; }
+      #login-shell .content { padding: 26px 24px 30px; }
+    }
+    @media (max-width: 360px) {
+      #login-shell .tools button { padding: 5px 8px; }
+      #login-shell .content { padding: 22px 16px; }
+    }
+  </style>
+  <style>
+/* Workspace tokens are local so the public sign-in page can retain its own styles. */
+#airpc-app, .ws-dialog {
+  --ws-canvas: #f6f7f2;
+  --ws-paper: #fff;
+  --ws-paper-tint: #f4f6f1;
+  --ws-line: #dce2d9;
+  --ws-line-strong: #aebcb1;
+  --ws-text: #182d23;
+  --ws-muted: #53685b;
+  --ws-accent: #175c42;
+  --ws-accent-hover: #104632;
+  --ws-on-accent: #fff;
+  --ws-soft: #e4f1e4;
+  --ws-warning: #755411;
+  --ws-warning-bg: #fbefd0;
+  --ws-bad: #993c31;
+  --ws-bad-bg: #fce9e3;
+  --ws-info: #225c7f;
+  --ws-info-bg: #e3eff7;
+  --ws-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --ws-display: "Instrument Sans", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ws-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color: var(--ws-text);
+  font: 400 15px/1.5 var(--ws-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+html[data-theme="dark"] :is(#airpc-app, .ws-dialog) {
+  --ws-canvas: #101b16;
+  --ws-paper: #17261e;
+  --ws-paper-tint: #1e3026;
+  --ws-line: #364b3f;
+  --ws-line-strong: #617b69;
+  --ws-text: #eaf1e7;
+  --ws-muted: #b3c3b8;
+  --ws-accent: #a6ddb1;
+  --ws-accent-hover: #c4edca;
+  --ws-on-accent: #13341f;
+  --ws-soft: #294833;
+  --ws-warning: #eed58f;
+  --ws-warning-bg: #423b27;
+  --ws-bad: #ffb5a5;
+  --ws-bad-bg: #492f2a;
+  --ws-info: #acd9f1;
+  --ws-info-bg: #263d49;
+}
+
+#airpc-app[hidden], #airpc-app [hidden], .ws-dialog [hidden] { display: none !important; }
+#airpc-app { background: var(--ws-canvas); min-height: 100vh; min-height: 100dvh; }
+:is(#airpc-app, .ws-dialog), :is(#airpc-app, .ws-dialog) * { box-sizing: border-box; }
+:is(#airpc-app, .ws-dialog) :is(h1,h2,h3,p,ul,dl,dt,dd,form) { margin: 0; }
+:is(#airpc-app, .ws-dialog) :is(button,input,select,textarea) { color: inherit; font: inherit; }
+:is(#airpc-app, .ws-dialog) button { cursor: pointer; }
+:is(#airpc-app, .ws-dialog) button:disabled { opacity: .5; cursor: not-allowed; }
+:is(#airpc-app, .ws-dialog) :focus-visible { outline: 3px solid #d89224; outline-offset: 3px; }
+:is(#airpc-app, .ws-dialog) svg { flex: 0 0 auto; width: 18px; height: 18px; }
+:is(#airpc-app, .ws-dialog) .muted { color: var(--ws-muted); }
+:is(#airpc-app, .ws-dialog) .stack { display: grid; gap: 16px; }
+#airpc-app .ws-layout { display: grid; grid-template-columns: 232px minmax(0,1fr); align-items: start; min-height: 100vh; }
+#airpc-app .ws-main, #airpc-app .ws-content {
+  display: block; width: auto; min-width: 0; min-height: 0; margin: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; overflow: visible;
+}
+#airpc-app .ws-sidebar {
+  position: sticky; top: 0; z-index: 5; height: 100vh; height: 100dvh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 26px; padding: 29px 16px 20px;
+  background: linear-gradient(160deg,#193d2f 0%,#122e23 56%,#122b21 100%); color: #eff6eb;
+  scrollbar-width: thin;
+}
+#airpc-app .ws-brand { display: flex; align-items: center; gap: 12px; padding: 0 9px; min-height: 46px; text-decoration: none; color: #fafcf6; }
+#airpc-app .ws-mark { width: 37px; height: 37px; position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #c7f19e; }
+#airpc-app .ws-mark svg { width: 35px; height: 35px; }
+#airpc-app .ws-mark i { width: 5px; height: 14px; background: currentColor; border-radius: 1px; margin-inline: 1.5px; transform: skew(-14deg); }
+#airpc-app .ws-mark i:nth-child(2) { height: 22px; }
+#airpc-app .ws-mark i:nth-child(3) { height: 30px; }
+#airpc-app .ws-brand-copy { display: grid; gap: 2px; min-width: 0; font-weight: 700; }
+#airpc-app .ws-brand-copy :is(b,strong) { font: 760 1.44rem/1.05 var(--ws-display); letter-spacing: -.065em; }
+#airpc-app .ws-brand-copy small, #airpc-app .ws-small { color: #bdcdbf; font-size: .73rem; line-height: 1.25; font-weight: 450; }
+#airpc-app .ws-nav-label { margin: 4px 10px 11px; color: #b2c5b8; font: 600 .635rem/1.4 var(--ws-mono); text-transform: uppercase; letter-spacing: .13em; }
+#airpc-app .ws-nav, #airpc-app .ws-utilities { display: grid; gap: 5px; }
+#airpc-app .ws-nav-item, #airpc-app .ws-utilities button {
+  width: 100%; min-height: 41px; display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+  color: #d1ded2; text-align: start; text-decoration: none; background: transparent; border: 1px solid transparent;
+  border-radius: 6px; font-size: .86rem; line-height: 1.25; font-weight: 520;
+}
+#airpc-app .ws-nav-item:hover, #airpc-app .ws-utilities button:hover { background: #244638; color: #fff; }
+#airpc-app .ws-nav-item[aria-current="page"], #airpc-app .ws-nav-item.active {
+  color: #eaffd8; font-weight: 650; border-color: #3f604e; background: #2d4e3e;
+  box-shadow: inset 3px 0 0 #b9e896;
+}
+#airpc-app .ws-foot { display: grid; gap: 15px; margin-top: auto; }
+#airpc-app .ws-identity { display: flex; align-items: center; gap: 10px; border-top: 1px solid #3a5144; padding: 18px 9px 0; font-size: .85rem; }
+#airpc-app .ws-identity > div { min-width: 0; }
+#airpc-app .ws-identity :is(b,strong,small) { display: block; overflow-wrap: anywhere; }
+#airpc-app .ws-avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: #dce8c7; color: #2d442e; font: 650 .78rem var(--ws-mono); }
+#airpc-app .ws-topbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  min-height: 66px; padding: 12px clamp(20px,3.6vw,56px); border-bottom: 1px solid var(--ws-line); background: var(--ws-paper);
+}
+#airpc-app .ws-crumb, #airpc-app .ws-top-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+#airpc-app .ws-crumb { color: var(--ws-muted); font-size: .82rem; line-height: 1.3; }
+#airpc-app .ws-crumb :is(b,strong) { color: var(--ws-text); font-weight: 650; }
+#airpc-app .ws-environment, #airpc-app .ws-mode {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--ws-line);
+  border-radius: 30px; color: var(--ws-muted); background: var(--ws-paper-tint); font-size: .72rem; font-weight: 650;
+}
+#airpc-app .ws-customer { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; font-size: .78rem; font-weight: 550; color: var(--ws-muted); }
+#airpc-app .ws-topbar select { min-height: 35px; max-width: min(240px,74vw); width: auto; font-size: .81rem; }
+#airpc-app .ws-menu, #airpc-app .ws-overlay { display: none; }
+#airpc-app .ws-content { width: min(1480px,100%); margin-inline: auto; padding: clamp(26px,3.5vw,55px) clamp(20px,3.6vw,56px) 66px; }
+#airpc-app .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: clamp(22px,2.9vw,36px); padding: 0; }
+#airpc-app .page-intro { min-width: 0; }
+#airpc-app .page-intro h1 { margin: 0; color: var(--ws-text); font: 640 clamp(2rem,3.6vw,3.5rem)/1.05 var(--ws-display); letter-spacing: -.063em; overflow-wrap: anywhere; }
+#airpc-app .page-intro p { max-width: 67ch; color: var(--ws-muted); font-size: .95rem; line-height: 1.55; margin-top: 9px; }
+#airpc-app .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#airpc-app .page-body { display: grid; gap: 22px; min-width: 0; }
+#airpc-app .stats-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+#airpc-app .stat-card, #airpc-app .overview-card, #airpc-app .panel {
+  display: block; min-width: 0; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-paper);
+}
+#airpc-app .stat-card { text-align: start; padding: clamp(15px,1.7vw,25px); position: relative; overflow: hidden; }
+#airpc-app .stat-card:first-child { background: var(--ws-soft); border-color: color-mix(in srgb,var(--ws-accent) 20%,var(--ws-line)); }
+#airpc-app .stat-label { display: flex; align-items: center; gap: 6px; color: var(--ws-muted); font-weight: 620; font-size: .8rem; line-height: 1.35; }
+#airpc-app .stat-label svg { width: 15px; height: 15px; }
+#airpc-app .stat-value { display: block; color: var(--ws-text); font: 570 clamp(1.85rem,2.7vw,2.8rem)/1.1 var(--ws-display); font-variant-numeric: tabular-nums; letter-spacing: -.065em; margin: 15px 0 5px; }
+#airpc-app .stat-note { display: block; color: var(--ws-muted); font-size: .76rem; line-height: 1.4; }
+#airpc-app .overview-grid { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(245px,1fr); gap: 16px; }
+#airpc-app .overview-card { align-self: start; padding: clamp(18px,2vw,29px); }
+#airpc-app .overview-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+#airpc-app .overview-card :is(h2,h3), #airpc-app .panel h2, .ws-dialog h2 { font: 650 clamp(1.15rem,1.5vw,1.45rem)/1.2 var(--ws-display); letter-spacing: -.035em; }
+#airpc-app :is(.activity-list,.shortcut-list) { list-style: none; padding: 0; margin: 0; }
+#airpc-app .activity-row, #airpc-app .quick-link {
+  display: flex; gap: 12px; align-items: center; width: 100%; background: transparent; color: var(--ws-text);
+  text-align: start; border: 0; border-top: 1px solid var(--ws-line); min-height: 59px; padding: 12px 0;
+}
+#airpc-app .activity-row > div, #airpc-app .quick-link > div { min-width: 0; }
+#airpc-app :is(.activity-row,.quick-link) :is(strong,b) { display: block; font-size: .9rem; line-height: 1.35; }
+#airpc-app :is(.activity-row,.quick-link) :is(small,p) { display: block; color: var(--ws-muted); font-size: .78rem; }
+#airpc-app :is(.activity-row,.quick-link) > :is(svg:last-child,.badge:last-child) { margin-left: auto; }
+#airpc-app .quick-link:hover, #airpc-app button.activity-row:hover { color: var(--ws-accent); background: var(--ws-paper-tint); }
+#airpc-app .activity-bullet { display: grid; place-items: center; width: 34px; height: 34px; flex: none; background: var(--ws-soft); color: var(--ws-accent); border-radius: 7px; }
+#airpc-app .status-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: currentColor; flex: none; }
+
+:is(#airpc-app, .ws-dialog) .btn, #airpc-app .ws-menu, .ws-dialog-head > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; max-width: 100%;
+  padding: 8px 13px; border: 1px solid var(--ws-line-strong); border-radius: 6px; background: var(--ws-paper);
+  color: var(--ws-text); text-decoration: none; font-weight: 620; font-size: .84rem; line-height: 1.3; text-align: center;
+}
+:is(#airpc-app, .ws-dialog) .btn:not(:disabled):hover, #airpc-app .ws-menu:hover, .ws-dialog-head > button:hover { border-color: var(--ws-accent); background: var(--ws-paper-tint); }
+:is(#airpc-app, .ws-dialog) .btn.primary { background: var(--ws-accent); border-color: var(--ws-accent); color: var(--ws-on-accent); }
+:is(#airpc-app, .ws-dialog) .btn.primary:not(:disabled):hover { background: var(--ws-accent-hover); border-color: var(--ws-accent-hover); }
+:is(#airpc-app, .ws-dialog) .btn.subtle { border-color: var(--ws-line); }
+:is(#airpc-app, .ws-dialog) .btn.danger { color: var(--ws-bad); background: var(--ws-bad-bg); border-color: color-mix(in srgb,var(--ws-bad) 38%,var(--ws-line)); }
+:is(#airpc-app, .ws-dialog) .btn.danger:not(:disabled):hover { border-color: var(--ws-bad); }
+:is(#airpc-app, .ws-dialog) .btn:disabled { opacity: .5; }
+#airpc-app .ws-menu { display: none; width: 38px; padding: 8px; }
+:is(#airpc-app, .ws-dialog) .badge { display: inline-flex; align-items: center; gap: 5px; width: max-content; max-width: 100%; padding: 3px 9px; border-radius: 24px; background: var(--ws-paper-tint); color: var(--ws-muted); font-size: .72rem; font-weight: 650; line-height: 1.5; }
+:is(#airpc-app, .ws-dialog) .badge:is(.approved,.enabled,.succeeded,.success,.good,.positive,.active,.on) { background: var(--ws-soft); color: var(--ws-accent); }
+:is(#airpc-app, .ws-dialog) .badge:is(.pending,.queued,.warning,.warn) { background: var(--ws-warning-bg); color: var(--ws-warning); }
+:is(#airpc-app, .ws-dialog) .badge:is(.running,.info) { background: var(--ws-info-bg); color: var(--ws-info); }
+:is(#airpc-app, .ws-dialog) .badge:is(.failed,.error,.danger,.bad) { background: var(--ws-bad-bg); color: var(--ws-bad); }
+:is(#airpc-app, .ws-dialog) .toolbar {
+  display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 17px 19px; border-bottom: 1px solid var(--ws-line);
+}
+#airpc-app .page-body > .toolbar { border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-paper); }
+:is(#airpc-app, .ws-dialog) .toolbar > label { flex: 0 1 auto; min-width: 115px; }
+:is(#airpc-app, .ws-dialog) .toolbar > input[type=search], :is(#airpc-app, .ws-dialog) .toolbar > .field:has(input[type=search]) { flex: 1 1 210px; }
+:is(#airpc-app, .ws-dialog) .table-wrap { width: 100%; overflow: auto; border-radius: inherit; -webkit-overflow-scrolling: touch; }
+:is(#airpc-app, .ws-dialog) table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+:is(#airpc-app, .ws-dialog) :is(th,td) { padding: 13px 17px; text-align: start; vertical-align: middle; }
+:is(#airpc-app, .ws-dialog) th { background: var(--ws-paper-tint); color: var(--ws-muted); font: 620 .675rem/1.4 var(--ws-mono); letter-spacing: .045em; text-transform: uppercase; }
+:is(#airpc-app, .ws-dialog) td { border-top: 1px solid var(--ws-line); line-height: 1.4; overflow-wrap: break-word; }
+:is(#airpc-app, .ws-dialog) tbody tr:hover td { background: color-mix(in srgb,var(--ws-soft) 25%,var(--ws-paper)); }
+:is(#airpc-app, .ws-dialog) td > small { display: block; color: var(--ws-muted); margin-top: 3px; }
+:is(#airpc-app, .ws-dialog) .row-link { background: none; border: 0; color: var(--ws-accent); padding: 3px 0; font-size: inherit; font-weight: 650; text-align: start; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+:is(#airpc-app, .ws-dialog) .row-link:hover { text-decoration-color: currentColor; }
+:is(#airpc-app, .ws-dialog) .empty { color: var(--ws-muted); padding: 25px 18px; line-height: 1.5; }
+:is(#airpc-app, .ws-dialog) .field { display: grid; align-content: start; align-items: center; min-width: 0; gap: 6px; margin: 0; color: var(--ws-text); font-size: .8rem; font-weight: 600; }
+:is(#airpc-app, .ws-dialog) label { margin: 0; }
+:is(#airpc-app, .ws-dialog) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  min-width: 0; width: 100%; min-height: 39px; margin: 0; padding: 8px 10px;
+  color: var(--ws-text); border: 1px solid var(--ws-line-strong); border-radius: 6px; background: var(--ws-paper); font-size: .86rem; font-weight: 450;
+}
+:is(#airpc-app, .ws-dialog) select { padding-inline-end: 24px; }
+:is(#airpc-app, .ws-dialog) textarea { resize: vertical; min-height: 86px; }
+:is(#airpc-app, .ws-dialog) :is(input,textarea)::placeholder { color: var(--ws-muted); }
+:is(#airpc-app, .ws-dialog) :is(input,select,textarea):disabled { opacity: .7; }
+:is(#airpc-app, .ws-dialog) .field small { color: var(--ws-muted); font-size: .75rem; font-weight: 450; line-height: 1.45; }
+:is(#airpc-app, .ws-dialog) .form-grid { display: grid; gap: 15px; min-width: 0; }
+:is(#airpc-app, .ws-dialog) .form-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+:is(#airpc-app, .ws-dialog) .detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; overflow: hidden; margin: 0; border: 1px solid var(--ws-line); border-radius: 7px; background: var(--ws-line); }
+:is(#airpc-app, .ws-dialog) .detail-grid > div { display: grid; align-content: start; gap: 2px; padding: 12px 14px; min-width: 0; background: var(--ws-paper-tint); }
+:is(#airpc-app, .ws-dialog) .detail-grid dt { color: var(--ws-muted); font-size: .75rem; font-weight: 550; }
+:is(#airpc-app, .ws-dialog) .detail-grid dd { color: var(--ws-text); font-size: .9rem; overflow-wrap: anywhere; }
+:is(#airpc-app, .ws-dialog) .feedback:not(:empty) { margin-top: 10px; padding: 9px 12px; border: 1px solid var(--ws-line); border-radius: 5px; background: var(--ws-paper-tint); color: var(--ws-text); font-size: .85rem; }
+:is(#airpc-app, .ws-dialog) .feedback:is([role=alert],.error):not(:empty) { background: var(--ws-bad-bg); color: var(--ws-bad); border-color: color-mix(in srgb,var(--ws-bad) 35%,var(--ws-line)); }
+#ws-toast { position: fixed; right: clamp(12px,3vw,36px); bottom: max(18px,env(safe-area-inset-bottom,0px)); z-index: 21; max-width: min(430px,calc(100vw - 24px)); padding: 12px 17px; border: 1px solid #3a5e49; border-radius: 8px; color: #ebf4e8; background: #1d3b2b; box-shadow: 0 5px 22px #15261b24; font-size: .87rem; }
+#ws-toast:empty, #ws-toast[hidden] { display: none; }
+.ws-dialog { width: min(520px,calc(100vw - 26px)); max-height: min(85vh,800px); overflow-y: auto; padding: 0; border: 1px solid var(--ws-line-strong); border-radius: 12px; background: var(--ws-paper); box-shadow: 0 24px 90px #09160e45; }
+.ws-dialog::backdrop { background: rgb(11 27 20 / 53%); }
+.ws-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px; border-bottom: 1px solid var(--ws-line); }
+.ws-dialog-head > button { min-height: 32px; }
+.ws-dialog-body { padding: 20px 22px 23px; }
+.ws-dialog-body > p:not(:last-child) { margin-bottom: 14px; color: var(--ws-muted); }
+
+@media (max-width: 1080px) {
+  #airpc-app .ws-layout { grid-template-columns: 200px minmax(0,1fr); }
+  #airpc-app .ws-sidebar { padding-inline: 12px; }
+  #airpc-app .ws-content { padding-inline: 24px; }
+  #airpc-app .ws-topbar { padding-inline: 24px; }
+  #airpc-app .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #airpc-app .overview-grid { grid-template-columns: minmax(0,1.35fr) minmax(210px,1fr); }
+}
+
+@media (max-width: 820px) {
+  #airpc-app .ws-layout { display: block; }
+  #airpc-app .ws-sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 15; width: min(268px,83vw); height: 100vh; height: 100dvh;
+    transform: translateX(-103%); visibility: hidden; transition: transform .16s ease, visibility .16s;
+  }
+  #airpc-app.menu-open .ws-sidebar { transform: translateX(0); visibility: visible; }
+  #airpc-app.menu-open .ws-overlay { display: block; position: fixed; inset: 0; z-index: 14; width: 100%; height: 100%; border: 0; padding: 0; background: #0f20177a; }
+  #airpc-app .ws-menu { display: inline-flex; }
+  #airpc-app .ws-topbar { min-height: 59px; padding: 10px 18px; }
+  #airpc-app .ws-crumb, #airpc-app .ws-top-actions { gap: 6px; }
+  #airpc-app .ws-content { padding: 25px 18px 45px; }
+}
+
+@media (max-width: 600px) {
+  #airpc-app .page-head { align-items: flex-start; flex-direction: column; gap: 13px; }
+  #airpc-app .page-intro h1 { font-size: 2.24rem; }
+  #airpc-app .page-actions .btn { min-height: 40px; }
+  #airpc-app .overview-grid { grid-template-columns: minmax(0,1fr); }
+  #airpc-app .stats-grid { gap: 8px; }
+  #airpc-app .stat-card { padding: 15px 13px; }
+  #airpc-app .overview-card { padding: 17px; }
+  :is(#airpc-app,.ws-dialog) .toolbar { padding: 13px; gap: 8px; }
+  :is(#airpc-app,.ws-dialog) :is(th,td) { padding: 11px 10px; }
+  :is(#airpc-app,.ws-dialog) .table-wrap table { min-width: max-content; }
+  :is(#airpc-app,.ws-dialog) .table-wrap td { max-width: 19rem; }
+  .ws-dialog-head, .ws-dialog-body { padding: 16px; }
+}
+@media (max-width: 380px) {
+  #airpc-app .ws-content { padding-inline: 12px; }
+  #airpc-app .ws-topbar { padding-inline: 12px; }
+  :is(#airpc-app,.ws-dialog) .detail-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #airpc-app *, .ws-dialog * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+/* Directory and record panels use the same framing as the pipeline tables. */
+#airpc-app .panel.stack { display: grid; gap: 0; }
+#airpc-app .panel > h2 { padding: 18px 19px 12px; }
+#airpc-app .panel > .detail-grid { margin: 0 19px 19px; }
+#airpc-app .panel > .form-actions { justify-content: flex-start; margin: 0; padding: 0 19px 19px; }
+#airpc-app .panel .toolbar:has(h2) { justify-content: space-between; align-items: center; }
+#airpc-app .page-body > .btn { justify-self: start; }
+#airpc-app .toolbar > select { width: auto; max-width: 100%; flex: 0 1 170px; }
+#airpc-app .toolbar > [role=status] { margin-inline-start: auto; align-self: center; font-size: .78rem; white-space: nowrap; }
+#airpc-app .panel > div:has(> .table-wrap) { min-width: 0; }
+/* The scope and display controls sit on the light workspace toolbar. */
+#airpc-app .ws-top-actions { margin-inline-start: auto; }
+#airpc-app .ws-utilities { display: inline-flex; align-items: center; gap: 5px; }
+#airpc-app .ws-utilities .btn {
+  width: auto; min-width: 35px; min-height: 35px; padding: 7px 9px; justify-content: center;
+  background: var(--ws-paper); border: 1px solid var(--ws-line); color: var(--ws-text); font-size: .8rem;
+}
+#airpc-app .ws-utilities .btn:hover { background: var(--ws-paper-tint); border-color: var(--ws-line-strong); color: var(--ws-accent); }
+#airpc-app .ws-identity small { color: #bbcebf; font-size: .73rem; }
+#airpc-app .ws-topbar select.ws-customer { display: block; width: auto; max-width: min(250px,52vw); min-height: 35px; padding: 6px 28px 6px 10px; color: var(--ws-text); }
+#airpc-app .ws-crumb > svg { width: 13px; height: 13px; color: var(--ws-muted); opacity: .72; }
+#airpc-app .ws-main > .ws-mode {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 31px;
+  border: 0; border-bottom: 1px solid var(--ws-line); border-radius: 0; margin: 0;
+  padding: 6px clamp(20px,3.6vw,56px); background: var(--ws-soft); color: var(--ws-muted);
+  font-size: .75rem; font-weight: 450; line-height: 1.35;
+}
+#airpc-app .ws-mode .status-dot { color: var(--ws-accent); }
+#airpc-app .ws-mode strong { margin-inline-end: 3px; color: var(--ws-text); font-weight: 650; }
+#airpc-app .stat-card { cursor: pointer; }
+#airpc-app .stat-card:hover { border-color: var(--ws-accent); }
+#airpc-app .stat-label svg { margin-inline-start: auto; }
+#airpc-app .stats-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#airpc-app .overview-head > .muted { font: 500 .7rem/1.35 var(--ws-mono); }
+#airpc-app .overview-head > .row-link { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; }
+#airpc-app .overview-head > .row-link svg { width: 14px; height: 14px; }
+#airpc-app .ws-chart {
+  position: relative; isolation: isolate; min-height: 184px; display: grid; grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: clamp(4px,1vw,15px); align-items: end; padding: 12px 5px 0;
+}
+#airpc-app .ws-chart::before {
+  content: ""; position: absolute; z-index: -1; inset: 17px 0 24px; border-block: 1px solid var(--ws-line);
+  background: repeating-linear-gradient(to top,transparent 0, transparent calc(33.333% - 1px),var(--ws-line) calc(33.333% - 1px),var(--ws-line) 33.333%);
+}
+#airpc-app .ws-chart-column { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+#airpc-app .ws-chart-column > small { color: var(--ws-muted); font: 530 .7rem/1.2 var(--ws-mono); }
+#airpc-app .ws-chart-column > small:first-child { color: var(--ws-text); font-weight: 650; }
+#airpc-app .ws-chart-column > small:last-child { display: grid; place-items: center; min-height: 20px; padding-top: 3px; }
+#airpc-app .ws-chart-bar { width: min(100%,41px); min-height: 2px; display: block; border-radius: 3px 3px 0 0; background: #559475; }
+#airpc-app .ws-chart-column:last-child .ws-chart-bar { background: var(--ws-accent); }
+html[data-theme="dark"] #airpc-app .ws-chart-bar { background: #5f9a76; }
+
+@media (max-width: 1080px) {
+  #airpc-app .ws-main > .ws-mode { padding-inline: 24px; }
+}
+@media (max-width: 820px) {
+  #airpc-app .ws-main > .ws-mode { padding-inline: 18px; }
+  #airpc-app .ws-crumb { margin-inline-end: auto; }
+}
+@media (max-width: 600px) {
+  #airpc-app .ws-topbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 7px 10px; }
+  #airpc-app .ws-utilities { grid-column: 3; grid-row: 1; }
+  #airpc-app .ws-top-actions { display: contents; }
+  #airpc-app .ws-topbar select.ws-customer { grid-column: 1/-1; grid-row: 2; width: 100%; max-width: none; }
+  #airpc-app .ws-mode > span:last-child { flex: 1 1 185px; }
+}
+@media (max-width: 380px) {
+  #airpc-app .ws-main > .ws-mode { padding-inline: 12px; }
+}
+#airpc-app .overview-grid > .overview-card { align-self: stretch; display: flex; flex-direction: column; }
+#airpc-app .overview-card > .ws-chart { min-height: 143px; margin-block: auto; }
+
+</style>
+  <style>
+.ws-dialog.erp-dialog { width:min(760px,calc(100vw - 24px)); }
+.erp-dialog .erp-form, .erp-dialog .erp-fields, .erp-dialog .erp-section { display:grid; gap:13px; min-width:0; }
+.erp-dialog .erp-fields { margin:0; padding:0; border:0; gap:22px; }
+.erp-dialog .erp-section + .erp-section, .erp-dialog .erp-advanced, .erp-dialog .erp-log-section { border-top:1px solid var(--ws-line); padding-top:16px; }
+.erp-dialog .erp-log-section { margin-top:20px; }
+.erp-dialog .erp-pipeline-history { margin-top:18px; }
+.erp-dialog :is(h3,h4) { margin:0; }
+.erp-dialog h3 { font-size:1.05rem; }
+.erp-dialog h4 { font-size:.91rem; margin-top:5px; }
+.erp-dialog .erp-grid { display:grid; gap:12px 16px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.erp-dialog .erp-bar, .erp-dialog .erp-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.erp-dialog .erp-bar > .field { flex:1 1 180px; }
+.erp-dialog .erp-checklist { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border:1px solid var(--ws-line); border-radius:7px; max-height:200px; overflow:auto; padding:5px 10px; gap:0 9px; }
+.erp-dialog .erp-check { display:flex; align-items:center; gap:8px; min-height:36px; overflow-wrap:anywhere; font-size:.88rem; }
+.erp-dialog .erp-check input[type=checkbox] { flex:none; width:1rem; height:1rem; min-height:0; margin:0; accent-color:var(--ws-accent); }
+.erp-dialog .erp-empty { padding:12px 0; color:var(--ws-muted); grid-column:1/-1; }
+.erp-dialog .erp-catalog, .erp-dialog .erp-advanced { color:var(--ws-text); }
+.erp-dialog details summary { width:fit-content; cursor:pointer; font-weight:650; }
+.erp-dialog details[open] > :not(summary) { margin-top:12px; }
+.erp-dialog .erp-log { height:140px; overflow:auto; resize:vertical; min-height:90px; padding:12px; border-radius:6px; border:1px solid var(--ws-line); background:var(--ws-paper-tint); color:var(--ws-text); font: .8rem/1.5 var(--ws-mono); white-space:pre-wrap; overflow-wrap:anywhere; margin:0; }
+@media (max-width:600px){ .erp-dialog .erp-grid,.erp-dialog .erp-checklist {grid-template-columns:1fr;} }
+
+</style>
+  
+  
+  
+  
+  
+  
+  
+</head>
+<body>
+  <div class="wrap" id="login-shell">
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>AIRPC <small data-copy="portal">Operations portal</small></div>
+      <div class="tools">
+        <button id="language" type="button" lang="zh-Hans" aria-label="Switch to Simplified Chinese">简体中文</button>
+        <button id="theme" type="button" aria-label="Switch to dark mode">Dark mode</button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="signal" aria-labelledby="title">
+        <p class="org" data-copy="operations">Customer operations</p>
+        <h1 id="title"><span data-copy="pipeline">Pipeline</span> <span data-copy="centre">Control Centre</span></h1>
+      </section>
+      <section class="content" aria-label="Portal access" id="access">
+        <p class="section-label" id="access-label" data-copy="access">Portal access</p>
+        <div id="entry">
+          <h2 id="login-title" tabindex="-1" data-copy="loginTitle">Sign in to AIRPC</h2>
+          <form id="login" method="post" action="/api/login">
+            <label for="username" data-copy="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" required>
+            <label for="password" data-copy="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            <button id="submit" class="action" type="submit" disabled><span id="submit-text">Sign in</span><span aria-hidden="true">→</span></button>
+          </form>
+        </div>
+        <p id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></p>
+        <noscript>Enable JavaScript to sign in. 请启用 JavaScript 以登录。</noscript>
+      </section>
+    </main>
+  </div>
+  <div id="airpc-app" hidden></div>
+<script>
+/* Azure SQL workspace API, authenticated with the portal session cookie. */
+(() => {
+  'use strict';
+  const collections = ['customers', 'staff', 'connections', 'pipelines', 'runs'];
+
+  function error(status, message) {
+    return Object.assign(new Error(message), { status });
+  }
+
+  function validIdentity(identity) {
+    if (!identity || typeof identity.username !== 'string' || !identity.username.trim() ||
+        !['operator', 'staff'].includes(identity.role)) throw error(401, 'Sign in again to open the workspace.');
+    return { role: identity.role, username: identity.username, customerId: identity.customerId };
+  }
+
+  function textValue(value, field, max, optional = false) {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if ((!optional && !text) || text.length > max)
+      throw error(400, 'Enter a valid ' + field + ' (up to ' + max + ' characters).');
+    return text;
+  }
+
+  function idValue(value) {
+    if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value))
+      throw error(400, 'Choose an item from the workspace.');
+    return value;
+  }
+
+  function flag(value) {
+    if (typeof value !== 'boolean') throw error(400, 'Choose a valid status.');
+    return value;
+  }
+
+  function passwordBody(payload) {
+    if (typeof payload.password !== 'string' || payload.password.length < 15 || payload.password.length > 128)
+      throw error(400, 'Use a password of 15–128 characters.');
+    return { password: payload.password };
+  }
+
+  function connectionFields(payload) {
+    const raw = textValue(payload.baseUrl, 'HTTPS base URL', 2048);
+    const invalid = () => error(400, 'Use an HTTPS base URL without credentials, query or fragment.');
+    if (!/^https:\/\//i.test(raw) || /[\s?#\\]/.test(raw) || /^https:\/\/[^/]*@/i.test(raw)) throw invalid();
+    let url;
+    try { url = new URL(raw); } catch { throw invalid(); }
+    if (!url.hostname || url.username || url.password || url.protocol !== 'https:') throw invalid();
+    if (!['none','apiKey','oauth2','signed'].includes(payload.authType)) throw error(400, 'Select an authentication type.');
+    return { name: textValue(payload.name,'name',160), baseUrl: url.href, authType: payload.authType };
+  }
+
+  function plan(action, input, identity) {
+    if (action !== 'startRun' && identity.role !== 'operator') throw error(403, 'Operator access is required.');
+    const p = input || {};
+    const resource = (group, suffix) => '/' + group + '/' + idValue(p.id) + '/' + suffix;
+    const name = () => textValue(p.name, 'name', 160);
+    const definition = () => {
+      const fields = { name: name(), description: textValue(p.description, 'description', 800, true) };
+      if (action === 'createPipeline' || Object.hasOwn(p, 'connectionId')) fields.connectionId = p.connectionId == null ? null : idValue(p.connectionId);
+      return fields;
+    };
+    switch (action) {
+      case 'createCustomer': {
+        const key = textValue(p.key, 'customer key', 64).toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_-]*$/.test(key)) throw error(400, 'Use letters, digits, hyphens or underscores for the customer key.');
+        return ['/customers', { key, name: name() }];
+      }
+      case 'updateCustomer': return [resource('customers','edit'), { name: name() }];
+      case 'createStaff': {
+        const username = textValue(p.username, 'username', 128).toLowerCase();
+        if (!/^[a-z0-9._@+-]+$/.test(username)) throw error(400, 'Enter a valid username.');
+        return ['/staff', { customerId: idValue(p.customerId), displayName: textValue(p.displayName, 'staff name', 160), username, ...passwordBody(p) }];
+      }
+      case 'setStaffEnabled': return [resource('staff','status'), { enabled: flag(p.enabled) }];
+      case 'resetStaffPassword': return [resource('staff','password'), passwordBody(p)];
+      case 'createConnection': return ['/connections', { customerId: idValue(p.customerId), ...connectionFields(p) }];
+      case 'updateConnection': return [resource('connections','edit'), connectionFields(p)];
+      case 'setConnectionEnabled': return [resource('connections','status'), { enabled: flag(p.enabled) }];
+      case 'createPipeline': return ['/pipelines', { customerId: idValue(p.customerId), ...definition() }];
+      case 'updatePipeline': return [resource('pipelines','edit'), definition()];
+      case 'setApproval': return [resource('pipelines','approval'), { approved: flag(p.approved) }];
+      case 'startRun': {
+        if (typeof p.requestId !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(p.requestId))
+          throw error(400, 'A request identifier is required to start a run.');
+        return [resource('pipelines','runs'), { requestId: p.requestId.toLowerCase() }];
+      }
+      default: throw error(400, 'Unknown workspace action.');
+    }
+  }
+
+  async function api(path, body) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    const options = { credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+      referrerPolicy: 'same-origin', signal: controller.signal, headers: { Accept: 'application/json' } };
+    if (body !== undefined) {
+      options.method = 'POST';
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    try {
+      const response = await fetch('/api/workspace' + path, options);
+      const json = (response.headers.get('content-type') || '').toLowerCase().includes('application/json');
+      if (!response.ok) {
+        const fallback = {
+          400: 'Check the form and try again.', 401: 'Your session has expired. Sign in again.',
+          403: 'You do not have access to this action.', 404: 'The workspace service or record was not found.',
+          409: 'The record changed. Refresh and try again.', 429: 'Please wait before trying again.'
+        };
+        const detail = json ? await response.json().catch(() => null) : null;
+        throw error(response.status, typeof detail?.error === 'string' && detail.error.length <= 360
+          ? detail.error : fallback[response.status] || 'The workspace service is temporarily unavailable.');
+      }
+      if (response.status === 204) return null;
+      if (!json) throw error(502, 'The workspace service returned an unexpected response.');
+      try { return await response.json(); }
+      catch { throw error(502, 'The workspace service returned invalid JSON.'); }
+    } catch (e) {
+      if (typeof e.status === 'number') throw e;
+      throw error(0, 'Unable to confirm the request. Check your connection and try again.');
+    } finally { clearTimeout(timer); }
+  }
+
+  function checkedSnapshot(value, user) {
+    if (!value || collections.some(name => !Array.isArray(value[name])))
+      throw error(502, 'The workspace service returned incomplete data.');
+    for (const group of collections) {
+      for (const row of value[group]) {
+        if (typeof row?.id !== 'string' || !row.id || (group !== 'customers' && typeof row.customerId !== 'string'))
+          throw error(502, 'The workspace service returned an invalid record.');
+        if (group === 'runs' && (typeof row.status !== 'string' || !row.status.trim() || typeof row.pipelineId !== 'string'))
+          throw error(502, 'The workspace service returned an invalid run.');
+        if (user.role === 'staff' && (group === 'staff' || group === 'connections' || (group === 'customers' ? row.id : row.customerId) !== user.customerId ||
+            (group === 'pipelines' && !row.approved))) throw error(403, 'The response does not match your workspace.');
+      }
+    }
+    if (user.role === 'staff') {
+      const approved = new Set(value.pipelines.map(row => row.id));
+      if (value.runs.some(row => !approved.has(row.pipelineId))) {
+        throw error(403, 'The run history does not match your approved pipelines.');
+      }
+    }
+    return Object.fromEntries(collections.map(name => [name, value[name]]));
+  }
+
+  function create({ identity }) {
+    const user = validIdentity(identity);
+    return {
+      async load() {
+        return checkedSnapshot(await api(''), user);
+      },
+      async mutate(action, payload) {
+        const [path, body] = plan(action, payload, user);
+        return api(path, body);
+      }
+    };
+  }
+  window.AirpcData = Object.freeze({ create });
+})();
+
+</script>
+<script>
+/* Customer directory and operator-managed staff access. All writes use the workspace adapter. */
+(() => {
+  'use strict';
+
+  function element(tag, className, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const child of children.flat()) {
+      if (child !== null && child !== undefined) node.append(child);
+    }
+    return node;
+  }
+
+  function button(label, className, handler) {
+    const node = element('button', className, label);
+    node.type = 'button';
+    node.addEventListener('click', handler);
+    return node;
+  }
+
+  function textInput(type, name, maxLength, value = '') {
+    const node = element('input', 'input');
+    node.type = type;
+    node.name = name;
+    node.maxLength = maxLength;
+    node.value = value ?? '';
+    node.required = true;
+    if (type === 'password') node.autocomplete = 'new-password';
+    return node;
+  }
+
+  function selectInput(name, options, selected = '') {
+    const node = element('select', 'input');
+    node.name = name;
+    for (const [id, name] of options) {
+      const option = element('option', '', name);
+      option.value = String(id);
+      node.append(option);
+    }
+    node.value = String(selected);
+    return node;
+  }
+
+  function field(label, control, hint) {
+    const wrapper = element('label', 'field', element('span', '', label), control);
+    if (hint) wrapper.append(element('small', 'muted', hint));
+    return wrapper;
+  }
+
+  function table(headings, rows, caption, empty) {
+    const node = element('table', 'data-table');
+    node.setAttribute('aria-label', caption);
+    const headRow = element('tr');
+    for (const title of headings) {
+      const cell = element('th', '', title);
+      cell.scope = 'col';
+      headRow.append(cell);
+    }
+    const body = element('tbody');
+    for (const cells of rows) {
+      const row = element('tr');
+      for (const value of cells) row.append(element('td', '', value));
+      body.append(row);
+    }
+    if (!rows.length) {
+      const cell = element('td', 'empty', empty);
+      cell.colSpan = headings.length;
+      body.append(element('tr', '', cell));
+    }
+    node.append(element('thead', '', headRow), body);
+    return element('div', 'table-wrap', node);
+  }
+
+  function metrics(entries) {
+    const list = element('dl', 'detail-grid');
+    for (const [name, value] of entries) list.append(element('div', '', element('dt', 'muted', name), element('dd', '', value)));
+    return list;
+  }
+
+  function sameId(a, b) {
+    return a != null && b != null && String(a) === String(b);
+  }
+
+  function searchMatches(term, ...values) {
+    const query = term.trim().toLocaleLowerCase();
+    return !query || values.some(value => String(value ?? '').toLocaleLowerCase().includes(query));
+  }
+
+  function scope(rows, customerId, selector = item => item.customerId) {
+    return customerId ? rows.filter(item => sameId(selector(item), customerId)) : rows;
+  }
+
+  function customerName(ctx, id) {
+    return ctx.data.customers.find(customer => sameId(customer.id, id))?.name ||
+      ctx.t('Customer unavailable', '找不到客户');
+  }
+
+  function accessState(member) {
+    if (!member.username) return 'unregistered';
+    return member.enabled ? 'enabled' : 'disabled';
+  }
+
+  function badge(ctx, member) {
+    const state = accessState(member);
+    if (state === 'unregistered') return element('span', 'badge neutral', ctx.t('No login', '无登录账号'));
+    return element('span', 'badge ' + (member.enabled ? 'good' : 'neutral'),
+      member.enabled ? ctx.t('Enabled', '已启用') : ctx.t('Disabled', '已停用'));
+  }
+
+  function requireOperator(ctx) {
+    if (ctx.identity?.role === 'operator') return true;
+    ctx.page(ctx.t('Operator access required', '仅运营管理员可访问'),
+      ctx.t('Use the navigation to return to your workspace.', '请使用导航返回您的工作区。'));
+    return false;
+  }
+
+  function actionDialog(ctx, title, submitLabel, build, success, destructive = false) {
+    ctx.dialog(title, (body, close) => {
+      const form = element('form', 'stack');
+      const fields = element('div', 'form-grid');
+      const feedback = element('p', 'feedback');
+      feedback.setAttribute('role', 'alert');
+      feedback.hidden = true;
+      const cancel = button(ctx.t('Cancel', '取消'), 'btn subtle', () => close());
+      const submit = element('button', destructive ? 'btn danger' : 'btn primary', submitLabel);
+      submit.type = 'submit';
+      form.append(fields, feedback, element('div', 'form-actions', cancel, submit));
+      body.append(form);
+      const prepare = build(fields, form);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submit.disabled || !form.reportValidity()) return;
+        feedback.hidden = true;
+        submit.disabled = true;
+        cancel.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        try {
+          const [name, payload] = prepare();
+          await ctx.act(name, payload);
+          close();
+          ctx.toast(success);
+        } catch (err) {
+          feedback.textContent = err?.message || ctx.t('Could not save this change. Try again.', '未能保存更改，请重试。');
+          feedback.hidden = false;
+        } finally {
+          submit.disabled = false;
+          cancel.disabled = false;
+          form.removeAttribute('aria-busy');
+        }
+      });
+    });
+  }
+
+  function namedValue(control, ctx) {
+    const value = control.value.trim();
+    if (!value) {
+      control.focus();
+      throw new Error(ctx.t('Enter a display name.', '请填写显示名称。'));
+    }
+    return value;
+  }
+
+  function editCustomer(ctx, customer) {
+    const editing = Boolean(customer);
+    actionDialog(ctx, editing ? ctx.t('Edit customer', '编辑客户') : ctx.t('Add customer', '添加客户'),
+      editing ? ctx.t('Save changes', '保存更改') : ctx.t('Create customer', '创建客户'),
+      fields => {
+        const name = textInput('text', 'customer-name', 160, customer?.name);
+        const key = textInput('text', 'customer-key', 64, customer?.key);
+        key.autocapitalize = 'none';
+        key.spellcheck = false;
+        key.readOnly = editing;
+        key.pattern = '[a-z0-9][a-z0-9_\\-]{0,63}';
+        fields.append(field(ctx.t('Customer name', '客户名称'), name),
+          field(ctx.t('Customer key', '客户标识'), key, editing
+            ? ctx.t('This identifier stays with the workspace.', '此标识将始终关联到该工作区。')
+            : ctx.t('Use lowercase letters, numbers, hyphens or underscores. Start with a letter or number.', '使用小写字母、数字、连字符或下划线，以字母或数字开头。')));
+        return () => {
+          const value = namedValue(name, ctx);
+          if (editing) return ['updateCustomer', {id: customer.id, name: value}];
+          const normalized = key.value.trim();
+          if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(normalized))
+            throw new Error(ctx.t('Enter a valid customer key.', '请填写有效的客户标识。'));
+          if (ctx.data.customers.some(item => item.key?.toLowerCase() === normalized))
+            throw new Error(ctx.t('That customer key is already in use.', '该客户标识已被使用。'));
+          return ['createCustomer', {key: normalized, name: value}];
+        };
+      }, ctx.t('Customer saved.', '已保存客户。'));
+  }
+
+  function addPasswordFields(ctx, fields) {
+    const password = textInput('password', 'new-password', 128);
+    const confirmation = textInput('password', 'confirm-password', 128);
+    password.minLength = confirmation.minLength = 15;
+    fields.append(field(ctx.t('New password', '新密码'), password, ctx.t('Use 15–128 characters.', '请输入 15–128 个字符。')),
+      field(ctx.t('Confirm new password', '确认新密码'), confirmation));
+    return () => {
+      if (password.value.length < 15 || password.value.length > 128 || password.value !== confirmation.value) {
+        confirmation.focus();
+        throw new Error(ctx.t('Enter the same 15–128 character password in both fields.', '请在两处输入相同的密码，长度须为 15–128 个字符。'));
+      }
+      return password.value;
+    };
+  }
+
+  function addStaff(ctx, preferredCustomerId) {
+    const choices = scope(ctx.data.customers, ctx.customerId, item => item.id);
+    if (!choices.length) {
+      ctx.toast(ctx.t('Add a customer before creating a staff account.', '创建员工账号前，请先添加客户。'));
+      return;
+    }
+    const defaultId = choices.find(item => sameId(item.id, preferredCustomerId))?.id ?? (choices.length === 1 ? choices[0].id : '');
+    actionDialog(ctx, ctx.t('Add staff member', '添加员工'), ctx.t('Create staff member', '创建员工资料'), fields => {
+      const name = textInput('text', 'display-name', 160);
+      const username = textInput('text', 'username', 128);
+      username.autocapitalize = 'none';
+      username.autocomplete = 'off';
+      username.spellcheck = false;
+      const customer = selectInput('customer', [['', ctx.t('Choose a customer', '选择客户')], ...choices.map(c => [c.id, c.name])], defaultId);
+      customer.required = true;
+      fields.append(field(ctx.t('Full name', '姓名'), name), field(ctx.t('Username', '用户名'), username,
+        ctx.t('Use letters, numbers or . _ @ + -', '可使用英文字母、数字或 . _ @ + -')),
+        field(ctx.t('Customer workspace', '客户工作区'), customer,
+          ctx.t('This member will only have access to the selected customer.', '此员工仅可访问所选客户的工作区。')));
+      const readPassword = addPasswordFields(ctx, fields);
+      return () => {
+        const displayName = namedValue(name, ctx);
+        const normalized = username.value.trim().toLowerCase();
+        if (!/^[a-z0-9._@+\-]{1,128}$/.test(normalized)) {
+          username.focus();
+          throw new Error(ctx.t('Enter a valid username.', '请填写有效的用户名。'));
+        }
+        if (ctx.data.staff.some(item => item.username?.toLowerCase() === normalized) ||
+            ctx.identity.username?.toLowerCase() === normalized) {
+          username.focus();
+          throw new Error(ctx.t('That username is already in use.', '该用户名已被使用。'));
+        }
+        return ['createStaff', {customerId: customer.value, displayName, username: normalized, password: readPassword()}];
+      };
+    }, ctx.t('Staff member created.', '已创建员工账号。'));
+  }
+
+  function changeStaffState(ctx, staff) {
+    const enabled = !staff.enabled;
+    const title = enabled ? ctx.t('Enable staff access', '启用员工权限') : ctx.t('Disable staff access', '停用员工权限');
+    actionDialog(ctx, title, enabled ? ctx.t('Enable access', '启用权限') : ctx.t('Disable access', '停用权限'), fields => {
+      fields.append(element('p', '', enabled
+        ? ctx.t('Restore workspace access for this member?', '要恢复此员工的工作区权限吗？')
+        : ctx.t('Remove workspace access for this member?', '要停用此员工的工作区权限吗？')),
+        metrics([[ctx.t('Staff member', '员工'), staff.displayName], [ctx.t('Customer', '客户'), customerName(ctx, staff.customerId)]]));
+      return () => ['setStaffEnabled', {id: staff.id, enabled}];
+    }, ctx.t('Staff access updated.', '已更新员工权限。'), !enabled);
+  }
+
+  function resetPassword(ctx, staff) {
+    actionDialog(ctx, ctx.t('Reset staff password', '重置员工密码'), ctx.t('Confirm reset', '确认重置'), fields => {
+      fields.append(metrics([[ctx.t('Username', '用户名'), staff.username], [ctx.t('Customer', '客户'), customerName(ctx, staff.customerId)]]));
+      const readPassword = addPasswordFields(ctx, fields);
+      return () => ['resetStaffPassword', {id: staff.id, password: readPassword()}];
+    }, ctx.t('Staff password reset.', '员工密码已重置。'));
+  }
+
+  function searchControl(ctx, title, value) {
+    const node = element('input', 'input search');
+    node.type = 'search';
+    node.placeholder = title;
+    node.setAttribute('aria-label', title);
+    node.value = value || '';
+    return node;
+  }
+
+  function backToList(ctx, label, render) {
+    return button('← ' + label, 'btn subtle', () => {
+      delete ctx.view.detailId;
+      render(ctx);
+    });
+  }
+
+  function viewRecord(ctx, item, render) {
+    ctx.view.detailId = item.id;
+    render(ctx);
+  }
+
+  function customerDetail(ctx, customer) {
+    const t = ctx.t;
+    const members = ctx.data.staff.filter(staff => sameId(customer.id, staff.customerId));
+    const pipelines = ctx.data.pipelines.filter(pipeline => sameId(customer.id, pipeline.customerId));
+    const action = button(t('Edit customer', '编辑客户'), 'btn primary', () => editCustomer(ctx, customer));
+    const host = ctx.page(customer.name, t('Customer workspace', '客户工作区'), action);
+    const memberRows = members.map(member => [member.displayName, member.username || '—', badge(ctx, member)]);
+    const pipelineRows = pipelines.map(pipeline => [
+      pipeline.name, pipeline.approved ? t('Approved for staff', '已批准员工运行') : t('Operator only', '仅运营管理员')
+    ]);
+    host.append(backToList(ctx, t('All customers', '所有客户'), customers),
+      element('section', 'panel stack', element('h2', '', t('Workspace details', '工作区详情')),
+        metrics([[t('Customer key', '客户标识'), customer.key], [t('Staff members', '员工人数'), String(members.length)],
+          [t('Pipelines', '数据管道'), String(pipelines.length)]])),
+      element('section', 'panel stack',
+        element('div', 'toolbar', element('h2', '', t('Staff in this workspace', '工作区员工')),
+          button(t('Add staff member', '添加员工'), 'btn subtle', () => addStaff(ctx, customer.id))),
+        table([t('Staff member', '员工'), t('Username', '用户名'), t('Access', '权限')], memberRows,
+          t('Staff in this workspace', '工作区员工'), t('No staff assigned to this customer yet.', '此客户尚未分配员工。'))),
+      element('section', 'panel stack', element('h2', '', t('Workspace pipelines', '工作区数据管道')),
+        table([t('Pipeline', '数据管道'), t('Staff approval', '员工运行权限')], pipelineRows,
+          t('Workspace pipelines', '工作区数据管道'), t('No pipelines assigned to this customer yet.', '此客户尚未分配数据管道。'))));
+  }
+
+  function customers(ctx) {
+    if (!requireOperator(ctx)) return;
+    const t = ctx.t;
+    const items = scope(ctx.data.customers, ctx.customerId, item => item.id);
+    const detail = items.find(item => sameId(item.id, ctx.view.detailId));
+    if (detail) { customerDetail(ctx, detail); return; }
+    delete ctx.view.detailId;
+    const title = t('Customers', '客户');
+    const host = ctx.page(title, t('Manage customer workspaces and their assigned staff and pipelines.', '管理客户工作区及其员工和数据管道。'),
+      button(t('Add customer', '添加客户'), 'btn primary', () => editCustomer(ctx)));
+    const search = searchControl(ctx, t('Search customer name or key', '搜索客户名称或标识'), ctx.view.search);
+    const results = element('div');
+    const count = element('span', 'muted');
+    count.setAttribute('role', 'status');
+    function draw() {
+      const shown = items.filter(item => searchMatches(search.value, item.name, item.key));
+      ctx.view.search = search.value;
+      const rows = shown.map(item => [
+        button(item.name, 'row-link', () => viewRecord(ctx, item, customers)), item.key,
+        String(ctx.data.staff.filter(staff => sameId(staff.customerId, item.id)).length),
+        String(ctx.data.pipelines.filter(pipeline => sameId(pipeline.customerId, item.id)).length)
+      ]);
+      count.textContent = t(shown.length === 1 ? '1 workspace' : shown.length + ' workspaces', shown.length + ' 个工作区');
+      results.replaceChildren(table([t('Customer name', '客户名称'), t('Customer key', '客户标识'),
+        t('Staff members', '员工人数'), t('Pipelines', '数据管道')], rows, title, search.value.trim()
+        ? t('No customers match that search.', '没有匹配的客户。') : t('Add your first customer to open a workspace.', '添加首个客户以创建工作区。')));
+    }
+    search.addEventListener('input', draw);
+    host.append(element('section', 'panel stack', element('div', 'toolbar', search, count), results));
+    draw();
+  }
+
+  function staffDetail(ctx, member) {
+    const t = ctx.t;
+    const host = ctx.page(member.displayName, t('Staff details', '员工详情'));
+    host.append(backToList(ctx, t('All staff', '所有员工'), staff),
+      element('section', 'panel stack', element('h2', '', t('Workspace membership', '工作区成员信息')),
+        metrics([[t('Full name', '姓名'), member.displayName], [t('Username', '用户名'), member.username || '—'],
+          [t('Customer workspace', '客户工作区'), customerName(ctx, member.customerId)],
+          [t('Account access', '账号权限'), badge(ctx, member)]])));
+    if (!member.username) return;
+    const stateAction = member.enabled ? t('Disable access', '停用权限') : t('Enable access', '启用权限');
+    host.append(element('section', 'panel stack', element('h2', '', t('Account actions', '账号管理')),
+        element('div', 'form-actions',
+          button(t('Reset password', '重置密码'), 'btn subtle', () => resetPassword(ctx, member)),
+          button(stateAction, member.enabled ? 'btn danger' : 'btn primary', () => changeStaffState(ctx, member)))));
+  }
+
+  function staff(ctx) {
+    if (!requireOperator(ctx)) return;
+    const t = ctx.t;
+    const items = scope(ctx.data.staff, ctx.customerId);
+    const detail = items.find(item => sameId(item.id, ctx.view.detailId));
+    if (detail) { staffDetail(ctx, detail); return; }
+    delete ctx.view.detailId;
+    const title = t('Staff access', '员工权限');
+    const choices = scope(ctx.data.customers, ctx.customerId, item => item.id);
+    const add = button(t('Add staff member', '添加员工'), 'btn primary', () => addStaff(ctx, ctx.customerId || ctx.view.customerFilter));
+    const host = ctx.page(title, t('Manage individual sign-ins and workspace membership.', '管理员工独立账号及其工作区成员资格。'), add);
+    const search = searchControl(ctx, t('Search staff name or username', '搜索姓名或用户名'), ctx.view.search);
+    const choice = choices.some(c => sameId(c.id, ctx.view.customerFilter)) ? ctx.view.customerFilter : '';
+    const byCustomer = selectInput('customer-filter', [['', t('All customers', '所有客户')], ...choices.map(c => [c.id, c.name])], ctx.customerId || choice);
+    byCustomer.setAttribute('aria-label', t('Filter by customer', '按客户筛选'));
+    byCustomer.disabled = Boolean(ctx.customerId);
+    const byStatus = selectInput('status-filter', [
+      ['', t('All access states', '所有权限状态')], ['enabled', t('Enabled', '已启用')],
+      ['disabled', t('Disabled', '已停用')], ['unregistered', t('No login', '无登录账号')]
+    ], ctx.view.statusFilter || '');
+    byStatus.setAttribute('aria-label', t('Filter by access state', '按权限状态筛选'));
+    const results = element('div');
+    const count = element('span', 'muted');
+    count.setAttribute('role', 'status');
+    function draw() {
+      ctx.view.search = search.value;
+      if (!ctx.customerId) ctx.view.customerFilter = byCustomer.value;
+      ctx.view.statusFilter = byStatus.value;
+      const shown = items.filter(item => searchMatches(search.value, item.displayName, item.username) &&
+        (!byCustomer.value || sameId(byCustomer.value, item.customerId)) &&
+        (!byStatus.value || accessState(item) === byStatus.value));
+      const rows = shown.map(item => [
+        button(item.displayName, 'row-link', () => viewRecord(ctx, item, staff)), item.username || '—',
+        customerName(ctx, item.customerId), badge(ctx, item)
+      ]);
+      count.textContent = t(shown.length === 1 ? '1 staff member' : shown.length + ' staff members', shown.length + ' 名员工');
+      const filtered = search.value.trim() || (!ctx.customerId && byCustomer.value) || byStatus.value;
+      results.replaceChildren(table([t('Staff member', '员工'), t('Username', '用户名'), t('Customer', '客户'), t('Access', '权限')], rows, title,
+        filtered ? t('No staff match these filters.', '没有符合筛选条件的员工。')
+          : t('No staff members in this workspace.', '此工作区尚无员工。')));
+    }
+    search.addEventListener('input', draw);
+    byCustomer.addEventListener('change', draw);
+    byStatus.addEventListener('change', draw);
+    host.append(element('section', 'panel stack', element('div', 'toolbar', search, byCustomer, byStatus, count), results));
+    if (!choices.length) {
+      add.disabled = true;
+      host.prepend(element('div', 'panel toolbar', element('p', '', t('Staff must belong to a customer workspace.', '员工须归属于一个客户工作区。')),
+        button(t('Go to customers', '前往客户页面'), 'btn subtle', () => ctx.navigate('customers'))));
+    }
+    draw();
+  }
+
+  window.AirpcDirectory = {customers, staff};
+})();
+
+</script>
+<script>
+/* ERP sync settings and logs belong to one authenticated pipeline. */
+(() => {
+  'use strict';
+  const element = (tag, className, ...children) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const item of children.flat()) if (item != null) node.append(item);
+    return node;
+  };
+  function makeButton(label, handler, variant = 'subtle') {
+    const b = element('button', 'btn ' + variant, label);
+    b.type = 'button'; b.addEventListener('click', handler); return b;
+  }
+  const fields = [
+    ['max_workers', 'Parallel ERP connections', 'ERP 并行连接数', 'number', 1, 26, 1],
+    ['chunk_size', 'Save every N records', '每 N 条记录保存一次', 'number', 1, 2147483647, 1],
+    ['pause_seconds', 'Pause before each request (s)', '请求前暂停（秒）', 'number', 0, 2147483647, 'any'],
+    ['limit_wait_minutes', 'Wait on connection limit (min)', '达到连接上限时等待（分钟）', 'number', 0, 2147483647, 'any'],
+    ['recheck_days', 'Re-check lines of last N days', '重新检查最近 N 天的明细', 'number', 0, 2147483647, 1],
+    ['delete_guard_pct', 'Delete guard (%)', '删除保护阈值（%）', 'number', 0, 100, 'any'],
+    ['history_start', 'History start', '历史起始日期', 'text'],
+    ['storage_account', 'Storage account', '存储账户', 'text'],
+    ['container', 'Container', '容器', 'text'],
+    ['base_path', 'Folder', '文件夹', 'text'],
+    ['keychain_service', 'Keychain service', '钥匙串服务名', 'text'],
+    ['api_host', 'API host', 'API 主机', 'text'],
+    ['api_region', 'API region', 'API 区域', 'text'],
+    ['api_service', 'API service', 'API 服务名', 'text']
+  ];
+  const validName = value => /^[a-z0-9_][a-z0-9_.$-]{0,127}$/i.test(value) &&
+    !['all','__proto__','constructor','prototype'].includes(value.toLowerCase());
+  const validKind = value => /^[a-z0-9][a-z0-9 _.-]{0,63}$/i.test(value);
+  const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
+  const fold = value => String(value).toLowerCase();
+  function validDate(value, relative) {
+    if (value === '' || (relative && value === 'yesterday')) return true;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const stamp = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(+stamp) && stamp.toISOString().slice(0,10) === value;
+  }
+  function api(ctx, id, suffix, controller, payload) {
+    const options = {cache:'no-store', mode:'same-origin', credentials:'same-origin', redirect:'error',
+      referrerPolicy:'same-origin', signal:controller.signal, headers:{Accept:'application/json'}};
+    if (payload !== undefined) {
+      options.method = 'POST'; options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(payload);
+    }
+    return fetch('/api/workspace/pipelines/' + encodeURIComponent(id) + suffix, options).then(async response => {
+      const data = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) {
+        if (response.status === 401) ctx.expireSession?.();
+        const message = typeof data?.error === 'string' ? data.error :
+          ctx.t('The pipeline service could not complete the request.', '管道服务未能完成请求。');
+        const ex = new Error(message); ex.status = response.status; throw ex;
+      }
+      if (!isRecord(data) && response.status !== 204) throw new Error(ctx.t('Unexpected response from the pipeline service.', '管道服务返回了无效的数据。'));
+      return data;
+    });
+  }
+  function open(ctx, pipe) {
+    if (ctx.identity.role !== 'operator') return;
+    const t=ctx.t;
+    ctx.dialog(t('ERP sync', 'ERP 同步') + ' · ' + pipe.name, (body, close) => {
+      const box=body.closest('dialog'), shutdown=new AbortController();
+      box.classList.add('erp-dialog');
+      const settingsRoot=element('div','erp-settings');
+      const logSection=element('section','erp-section erp-log-section'), log=element('pre','erp-log');
+      log.setAttribute('role','log'); log.setAttribute('aria-live','polite'); log.setAttribute('aria-label',t('Pipeline log','管道日志')); log.tabIndex=0;
+      const logInfo=element('small','muted'), refreshLog=makeButton(t('Refresh log','刷新日志'),()=>void readLog());
+      logSection.append(element('div','erp-bar',element('h3','',t('Log','日志')),refreshLog),log,logInfo);
+      body.append(settingsRoot,logSection,window.AirpcJobs.historyFor(ctx,pipe));
+      let active=true, timer, cursor=0, logBusy=false, isRunning=false, runner=false, dirty=false, saving=false, dispatching=false;
+      let updateControls=()=>{};
+      box.addEventListener('close',()=>{active=false; clearTimeout(timer); shutdown.abort();},{once:true});
+      const mayClose = () => !saving && (!dirty || window.confirm(t('Discard your unsaved pipeline settings?', '放弃尚未保存的管道设置？')));
+      box.addEventListener('cancel',event=>{if (!mayClose()) event.preventDefault();});
+      box.querySelector('.ws-dialog-head button')?.addEventListener('click',event=>{
+        if(!mayClose()){event.preventDefault(); event.stopImmediatePropagation();}
+      },true);
+      function whenOpen(){return active && body.isConnected && !shutdown.signal.aborted;}
+      async function readLog() {
+        if(logBusy || !whenOpen())return;
+        logBusy=true; refreshLog.disabled=true; clearTimeout(timer);
+        try{
+          const d=await api(ctx,pipe.id,'/log?from='+cursor,shutdown);
+          if(!whenOpen())return;
+          if(!Array.isArray(d.lines) || d.lines.some(row=>typeof row!=='string') || !Number.isSafeInteger(d.next) || d.next<cursor ||
+            ((d.lines.length || d.hasMore) && d.next===cursor)) throw new Error(t('Invalid log response.', '无效的日志响应。'));
+          const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<22;
+          if(d.lines.length){log.append(document.createTextNode(d.lines.join(''))); if(atEnd)log.scrollTop=log.scrollHeight;}
+          cursor=d.next; isRunning=d.running===true;
+          logInfo.textContent=log.textContent ? '' : t('No log entries recorded.','尚无日志记录。');
+          if(d.hasMore || (isRunning && d.runnerConnected===true)) timer=setTimeout(readLog,d.hasMore?30:1000);
+          updateControls();
+        }catch(err){if(whenOpen())logInfo.textContent=err.message||t('Could not load the log.', '无法加载日志。');}
+        finally{logBusy=false;refreshLog.disabled=false;}
+      }
+      async function load(){
+        dirty=false; updateControls=()=>{};settingsRoot.replaceChildren(element('p','muted',t('Loading pipeline settings…','正在加载管道设置…')));
+        try{
+          const data=await api(ctx,pipe.id,'/config',shutdown);
+          if(!whenOpen())return;
+          if(!isRecord(data.settings)||!isRecord(data.modules)||(data.version!==null&&typeof data.version!=='string'))
+            throw new Error(t('Incomplete settings response.', '管道设置响应不完整。'));
+          runner=data.runnerConnected===true; build(data);
+        }catch(err){
+          if(whenOpen())settingsRoot.replaceChildren(element('p','feedback error',err.message),makeButton(t('Retry','重试'),()=>void load()));
+        }
+      }
+      function build(data){
+        let version=data.version;
+        const s=data.settings, catalog=new Map(Object.entries(data.modules));
+        const choices=new Set(String(s.modules??'').split(',').map(x=>fold(x.trim())).filter(Boolean));
+        const selected=new Set([...catalog.keys()].filter(name=>choices.has('all')||choices.has(fold(name))));
+        const form=element('form','erp-form'); form.autocomplete='off';
+        const group=element('fieldset','erp-fields');group.setAttribute('aria-label',t('ERP pipeline settings','ERP 管道设置'));
+        const inputs={};
+        function control(key,definition='text') {
+          const n=element('input','input');n.name=key;n.type=definition;
+          if(definition==='checkbox')n.checked=s[key]===true;else n.value=s[key]??'';
+          inputs[key]=n;return n;
+        }
+        function field(label,control,hint){
+          return element('label','field',element('span','',label),control,hint?element('small','muted',hint):null);
+        }
+        const mode=element('select','input');mode.name='mode';mode.required=true;inputs.mode=mode;
+        for(const [value,label] of [['',t('Choose a mode','请选择模式')],['check',t('Check access (writes a tiny test file)','检查访问权限（写入一个小测试文件）')],['sync',t('Sync data','同步数据')]]){
+          const option=element('option','',label);option.value=value;mode.append(option);
+        }
+        mode.value=s.mode??'';
+        const filter=element('input','input');filter.type='search';filter.placeholder=t('Filter tables…','筛选表…');
+        const list=element('div','erp-checklist'), count=element('span','muted'); count.setAttribute('role','status');
+        const all=makeButton(t('Select all','全选'),()=>{for(const key of catalog.keys())selected.add(key);changed();paintTables();});
+        const none=makeButton(t('Select none','清除选择'),()=>{selected.clear();changed();paintTables();});
+        const tableTitle=element('h4','',t('Tables','数据表'));
+        const noTables=t('No tables have been configured for this pipeline.','此管道尚未配置数据表。');
+        function paintTables(){
+          const term=fold(filter.value.trim());
+          const sorted=[...catalog].sort(([an,ak],[bn,bk])=>Number(ak==='document')-Number(bk==='document')||an.localeCompare(bn));
+          const rows=sorted.filter(([name])=>fold(name).includes(term)).map(([name,kind])=>{
+            const c=element('input');c.type='checkbox';c.value=name;c.checked=selected.has(name);
+            c.addEventListener('change',()=>{c.checked?selected.add(name):selected.delete(name);changed();tally();});
+            return element('label','erp-check',c,element('span','',name),element('small','muted',kind));
+          });
+          list.replaceChildren(...(rows.length?rows:[element('p','erp-empty',catalog.size?t('No matching tables.','没有匹配的数据表。'):noTables)]));tally();
+        }
+        function tally(){
+          count.textContent=t(selected.size+' of '+catalog.size+' selected','已选 '+selected.size+' / '+catalog.size+' 张表');
+          all.disabled=selected.size===catalog.size;none.disabled=selected.size===0;
+        }
+        filter.addEventListener('input',paintTables);
+        const editor=element('details','erp-catalog'),nameIn=element('input','input'),kindIn=element('input','input');
+        nameIn.addEventListener('input',changed);kindIn.addEventListener('input',changed);
+        nameIn.maxLength=128;kindIn.maxLength=64;const currentNames=element('select','input');const editMsg=element('p','muted');editMsg.setAttribute('role','status');
+        const add=makeButton(t('Add table','添加表'),()=>{
+          const n=nameIn.value.trim(),k=kindIn.value.trim();
+          if(!validName(n)||!validKind(k)){editMsg.textContent=t('Enter a valid table name and category.','请填写有效的表名和类别。');return;}
+          if([...catalog.keys()].some(x=>fold(x)===fold(n))||catalog.size>=1500){editMsg.textContent=t('The table already exists or the catalogue limit has been reached.','该表已存在，或已达到目录上限。');return;}
+          catalog.set(n,k);nameIn.value='';kindIn.value='';editMsg.textContent='';changed();paintTables();paintEditor();
+        });
+        const remove=makeButton(t('Remove from catalogue','从目录移除'),()=>{
+          const n=currentNames.value;if(!catalog.has(n))return;
+          catalog.delete(n);selected.delete(n);editMsg.textContent='';changed();paintTables();paintEditor();
+        });
+        function paintEditor(){
+          currentNames.replaceChildren();for(const n of [...catalog.keys()].sort()){const opt=element('option','',n);opt.value=n;currentNames.append(opt);}
+          remove.disabled=currentNames.disabled=!catalog.size;
+        }
+        editor.append(element('summary','',t('Edit table catalogue','编辑表目录')),
+          element('div','erp-grid',field(t('Table name','表名'),nameIn),field(t('Category','类别'),kindIn,t('Use the category supplied by the ERP.','填写 ERP 提供的类别。'))),
+          add,element('div','erp-bar',field(t('Registered table','已登记的表'),currentNames),remove),editMsg);
+        const what=element('section','erp-section',element('h3','',t('What','同步内容')),field(t('Mode','模式'),mode),
+          tableTitle,field(t('Filter tables','筛选数据表'),filter),element('div','erp-bar',count,element('div','erp-buttons',all,none)),list,editor);
+        const from=control('date_from'),to=control('date_to');from.placeholder='YYYY-MM-DD';to.placeholder='YYYY-MM-DD';
+        const period=element('section','erp-section',element('h3','',t('Period','时间范围')),
+          element('div','erp-grid',field(t('From','从'),from,t('YYYY-MM-DD, yesterday, or blank for full history.','日期、yesterday，或留空以选择全部历史。')),
+            field(t('To','至'),to,t('Blank uses the From date.','留空时使用起始日期。'))),
+          element('label','erp-check',control('full_refresh','checkbox'),t('Re-fetch everything in the period, even if unchanged','重新获取期间的所有记录，包括未更改的数据')));
+        const advanced=element('details','erp-advanced',element('summary','',t('Advanced','高级设置')));
+        const grid=element('div','erp-grid');
+        const hints={
+          max_workers:t('26 connections in total, shared with ERP staff.','ERP 共 26 个连接，与员工共享。'),
+          limit_wait_minutes:t('0 stops immediately.','0 表示立即停止。'),
+          recheck_days:t('One ERP call per order.','每个订单调用 ERP 一次。'),
+          keychain_service:t('A credential reference on the runner.','执行机上的凭据引用名称。'),
+          api_host:t('Hostname or HTTPS base URL.','主机名或 HTTPS 地址。')
+        };
+        for(const [key,en,zh,type,min,max,step] of fields){
+          const n=control(key,type);if(type==='number'){n.min=String(min);if(max!=null)n.max=String(max);n.step=String(step);}
+          if(key==='history_start')n.placeholder='YYYY-MM-DD';
+          grid.append(field(t(en,zh),n,hints[key]));
+        }
+        advanced.append(grid);group.append(what,period,advanced);
+        const info=element('p','muted'),err=element('p','feedback error'); info.setAttribute('role','status');err.setAttribute('role','alert');err.hidden=true;
+        if(version===null)info.textContent=t('No configuration has been saved yet.','尚未保存此管道的配置。');
+        const save=element('button','btn primary',t('Save settings','保存设置'));save.type='submit';
+        const reload=makeButton(t('Reload saved settings','重新加载已保存设置'),()=>{if(mayClose())void load();});reload.hidden=true;
+        const pendingKey=JSON.stringify(['erp',ctx.identity.username,pipe.customerId,pipe.id]);
+        function bodySettings(){
+          const settings={mode:mode.value,modules:catalog.size && selected.size===catalog.size?'ALL':[...selected].sort().join(','),
+            date_from:from.value.trim(),date_to:to.value.trim(),full_refresh:inputs.full_refresh.checked};
+          for(const [key,,,type] of fields){const v=inputs[key].value.trim();if(v!=='')settings[key]=type==='number'?Number(v):v;}
+          return settings;
+        }
+        function checkDates(){
+          for(const key of ['date_from','date_to','history_start']){
+            const n=inputs[key];n.setCustomValidity(validDate(n.value.trim(),key!=='history_start')?'':t('Enter a valid date.','请输入有效的日期。'));
+          }
+          if(validDate(from.value.trim(),false)&&validDate(to.value.trim(),false)&&from.value.trim()&&to.value.trim()&&from.value.trim()>to.value.trim())
+            to.setCustomValidity(t('The end date must be on or after the start date.','结束日期须为开始日期当日或之后。'));
+        }
+        const run=makeButton(t('Run','运行'),async()=>{
+          if(!runner||isRunning||saving||dirty||dispatching||!pipe.approved||pipe.connectionEnabled===false)return;
+          if(mode.value==='sync'&&!selected.size){notify(t('Pick at least one table to sync.','请选择至少一张数据表。'));return;}
+          const prompt=mode.value==='sync'?t('Sync '+selected.size+' table(s) from '+(from.value.trim()||'full history')+'?','确认同步 '+selected.size+' 张表，从 '+(from.value.trim()||'全部历史')+' 开始？'):
+            t('Run the access check and write a small test file?','运行访问检查并写入测试文件？');
+          if(!window.confirm(prompt))return;
+          dispatching=true;updateControls();err.hidden=true;
+          try{
+            if(!ctx.pendingRuns.has(pendingKey))ctx.pendingRuns.set(pendingKey,crypto.randomUUID());
+            await ctx.act('startRun',{id:pipe.id,requestId:ctx.pendingRuns.get(pendingKey)});
+            ctx.pendingRuns.delete(pendingKey);if(whenOpen()){info.textContent=t('Run request accepted.','运行请求已接受。');await readLog();}
+          }catch(ex){if(whenOpen()) notify(ex.message);}finally{dispatching=false;if(whenOpen())updateControls();}
+        });
+        const stop=makeButton(t('Stop','停止'),async()=>{
+          if(!runner||!isRunning||dispatching||!window.confirm(t('Request to stop the current run?', '请求停止当前运行？')))return;
+          dispatching=true;updateControls();err.hidden=true;
+          try{await api(ctx,pipe.id,'/stop',shutdown,{});if(whenOpen()){info.textContent=t('Stop request accepted.','停止请求已接受。');await readLog();}}
+          catch(ex){if(whenOpen())notify(ex.message);}finally{dispatching=false;if(whenOpen())updateControls();}
+        });
+        const runnerInfo=element('p','muted',!runner?t('Connect the Windows runner to enable Run and Stop.','连接 Windows 执行机后方可运行或停止任务。'):
+          !pipe.approved?t('Approve this pipeline to enable runs.','批准此管道后方可运行。'):pipe.connectionEnabled===false?t('The API connection is disabled.','API 连接已停用。'):'');
+        function notify(message){err.hidden=false;err.textContent=message||t('The request could not be completed.','未能完成请求。');}
+        function changed(){dirty=true;info.textContent=t('Unsaved changes','更改尚未保存');updateControls();}
+        updateControls=()=>{save.disabled=!dirty||saving;run.disabled=!runner||isRunning||dirty||saving||dispatching||!pipe.approved||pipe.connectionEnabled===false||version===null;
+          stop.disabled=!runner||!isRunning||dispatching;};
+        for(const n of Object.values(inputs)) n.addEventListener(n.type==='checkbox'||n.tagName==='SELECT'?'change':'input',()=>{n.setCustomValidity('');changed();});
+        form.append(group,info,err,reload,element('div','form-actions',save,run,stop),runnerInfo);
+        form.addEventListener('submit',async event=>{
+          event.preventDefault();if(saving||!dirty)return;
+          if(nameIn.value.trim()||kindIn.value.trim()){editor.open=true;notify(t('Add the pending table to the catalogue or clear both fields.','请添加待保存的数据表或清空两个目录输入框。'));return;}
+          checkDates();
+          const invalid=Object.values(inputs).find(n=>!n.validity.valid);
+          if(invalid){if(advanced.contains(invalid))advanced.open=true;invalid.reportValidity();return;}
+          saving=true;group.disabled=true;updateControls();err.hidden=true;reload.hidden=true;
+          try{
+            const saved=await api(ctx,pipe.id,'/config',shutdown,{settings:bodySettings(),modules:Object.fromEntries(catalog),version});
+            if(!whenOpen())return;
+            if(typeof saved?.version!=='string')throw new Error(t('Save could not be confirmed. Reload the saved settings.','无法确认保存结果。请重新加载设置。'));
+            version=saved.version; dirty=false;info.textContent=t('Settings saved to the database.','设置已保存至数据库。');
+          }catch(ex){if(whenOpen()){notify(ex.message);reload.hidden=false;}}
+          finally{saving=false;group.disabled=false;if(whenOpen())updateControls();}
+        });
+        form.noValidate=true;settingsRoot.replaceChildren(form);paintTables();paintEditor();updateControls();
+      }
+      void load();void readLog();
+    });
+  }
+  window.AirpcErp={open};
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+
+  const states = {
+    queued: ['Queued', '排队中'], running: ['Running', '运行中'],
+    succeeded: ['Succeeded', '已成功'], failed: ['Failed', '已失败'],
+    cancelled: ['Cancelled', '已取消']
+  };
+  const same = (a, b) => String(a) === String(b);
+  const find = (rows, id) => rows.find(row => same(row.id, id));
+  const isActive = run => run.status === 'queued' || run.status === 'running';
+  const operator = ctx => ctx.identity.role === 'operator';
+
+  function el(tag, className, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const child of children.flat()) if (child != null) node.append(child);
+    return node;
+  }
+  function button(label, action, variant = 'subtle') {
+    const node = el('button', 'btn ' + variant, label);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+  function link(label, action) {
+    const node = button(label, action);
+    node.className = 'row-link';
+    return node;
+  }
+  function field(label, control) {
+    return el('label', 'field', el('span', '', label), control);
+  }
+  function select(options, selected) {
+    const node = el('select', 'input');
+    options.forEach(([value, label]) => {
+      const option = el('option', '', label);
+      option.value = String(value);
+      node.append(option);
+    });
+    node.value = selected ?? '';
+    if (node.selectedIndex < 0 && node.options.length) node.selectedIndex = 0;
+    return node;
+  }
+  function input(type, value, limit) {
+    const node = el('input', 'input');
+    node.type = type;
+    node.value = value ?? '';
+    if (limit) node.maxLength = limit;
+    return node;
+  }
+  function badge(label, className) {
+    return el('span', 'badge ' + className, label);
+  }
+  function stateBadge(ctx, status) {
+    if (Object.hasOwn(states, status)) return badge(ctx.t(...states[status]), status);
+    return badge(typeof status === 'string' && status.trim() ? status : ctx.t('Unknown', '未知'), 'unknown');
+  }
+  function approvalBadge(ctx, pipeline) {
+    return pipeline.approved
+      ? badge(ctx.t('Staff approved', '员工可运行'), 'approved')
+      : badge(ctx.t('Unapproved', '未获批准'), 'pending');
+  }
+  function customerName(ctx, id) {
+    return find(ctx.data.customers, id)?.name ?? ctx.t('Unavailable', '不可用');
+  }
+  function pipelineName(ctx, id) {
+    return find(ctx.data.pipelines, id)?.name ?? ctx.t('Pipeline ', '管道 ') + String(id);
+  }
+  function localTime(ctx, value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '—';
+    return new Intl.DateTimeFormat(ctx.t('en-GB', 'zh-CN'), {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      hour12: false, timeZone: 'Asia/Kuala_Lumpur'
+    }).format(date);
+  }
+  function scope(ctx, rows) {
+    const customer = operator(ctx) ? ctx.customerId : ctx.identity.customerId;
+    if (!operator(ctx) && !customer) return [];
+    return customer ? rows.filter(row => same(row.customerId, customer)) : rows;
+  }
+  function table(label, headers, rows) {
+    const head = el('tr');
+    headers.forEach(title => {
+      const cell = el('th', '', title);
+      cell.scope = 'col';
+      head.append(cell);
+    });
+    const body = el('tbody');
+    for (const row of rows) body.append(el('tr', '', row.map(cell => el('td', '', cell))));
+    const grid = el('table', 'data-table', el('thead', '', head), body);
+    grid.setAttribute('aria-label', label);
+    const wrap = el('div', 'table-wrap', grid);
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', label);
+    return wrap;
+  }
+  function details(items) {
+    return el('dl', 'detail-grid', items.map(([key, value]) =>
+      el('div', '', el('dt', '', key), el('dd', '', value ?? '—'))));
+  }
+  function feedback() {
+    const node = el('p', 'feedback');
+    node.setAttribute('role', 'alert');
+    node.hidden = true;
+    return node;
+  }
+  function report(node, text) {
+    node.hidden = false;
+    node.textContent = text;
+  }
+  function errorMessage(ctx, ex) {
+    return ex?.message || ctx.t('The request could not be completed. Try again.', '请求未能完成，请重试。');
+  }
+  function submitAction(ctx, form, submit, message, fn) {
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled || !form.reportValidity()) return;
+      submit.disabled = true;
+      message.hidden = true;
+      try { await fn(); }
+      catch (ex) { report(message, errorMessage(ctx, ex)); }
+      finally { submit.disabled = false; }
+    });
+  }
+  function draftActions(ctx, label, close, variant = 'primary') {
+    const submit = el('button', 'btn ' + variant, label);
+    submit.type = 'submit';
+    return {submit, row: el('div', 'form-actions', button(ctx.t('Cancel', '取消'), close), submit)};
+  }
+  function editPipeline(ctx, pipe) {
+    if (!operator(ctx)) return;
+    const t = ctx.t;
+    ctx.dialog(pipe ? t('Edit pipeline', '编辑管道') : t('Add pipeline', '添加管道'), (body, close) => {
+      const name = input('text', pipe?.name, 160);
+      name.required = true;
+      const note = el('textarea', 'input');
+      note.rows = 3;
+      note.maxLength = 800;
+      note.value = pipe?.description ?? '';
+      const clients = ctx.data.customers.filter(customer => !ctx.customerId || same(customer.id, ctx.customerId));
+      const customer = select([['', t('Choose a customer', '选择客户')], ...clients.map(c => [c.id, c.name])],
+        pipe?.customerId ?? (ctx.customerId || (clients.length === 1 ? clients[0].id : '')));
+      customer.required = true;
+      const connection = select([], '');
+      function updateConnections(current) {
+        const selectedCustomer = pipe?.customerId ?? customer.value;
+        const available = (ctx.data.connections ?? []).filter(c => same(c.customerId, selectedCustomer)
+          && (c.enabled || same(c.id, pipe?.connectionId)));
+        connection.replaceChildren();
+        const blank = el('option', '', t('No API connection', '无 API 连接'));
+        blank.value = '';
+        connection.append(blank);
+        for (const c of available) {
+          const option = el('option', '', c.name + (c.enabled ? '' : t(' (disabled)', '（已停用）')));
+          option.value = String(c.id);
+          connection.append(option);
+        }
+        connection.value = current || '';
+        connection.disabled = !selectedCustomer;
+      }
+      updateConnections(pipe?.connectionId);
+      customer.addEventListener('change', () => updateConnections(''));
+      const fields = el('div', 'form-grid', field(t('Pipeline name', '管道名称'), name));
+      if (pipe) fields.append(details([[t('Customer', '客户'), customerName(ctx, pipe.customerId)]]));
+      else fields.append(field(t('Customer', '客户'), customer));
+      fields.append(field(t('API connection (optional)', 'API 连接（可选）'), connection),
+        field(t('Description (optional)', '描述（可选）'), note));
+      const message = feedback();
+      const action = draftActions(ctx, pipe ? t('Save changes', '保存更改') : t('Add pipeline', '添加管道'), close);
+      const form = el('form', 'stack', fields);
+      if (!pipe) form.append(el('p', 'muted', t('New pipelines require approval before staff can run them.', '新管道须经批准后员工才能运行。')));
+      form.append(message, action.row);
+      body.append(form);
+      submitAction(ctx, form, action.submit, message, async () => {
+        if (!name.value.trim()) {
+          report(message, t('Enter a pipeline name.', '请输入管道名称。')); name.focus(); return;
+        }
+        const payload = {name:name.value.trim(), description:note.value.trim(), connectionId:connection.value || null};
+        if (pipe) await ctx.act('updatePipeline', {...payload, id:pipe.id});
+        else await ctx.act('createPipeline', {...payload, customerId:customer.value});
+        close();
+        ctx.toast(t('Pipeline saved.', '管道已保存。'));
+      });
+    });
+  }
+  function confirmApproval(ctx, pipe) {
+    if (!operator(ctx)) return;
+    const t = ctx.t;
+    const approve = !pipe.approved;
+    const title = approve ? t('Approve staff access', '批准员工运行') : t('Revoke staff approval', '撤销员工运行权限');
+    ctx.dialog(title, (body, close) => {
+      const statement = approve
+        ? t('Staff assigned to this customer can run this pipeline when its Windows runner is connected.', '连接 Windows 执行机后，属于此客户的员工可直接启动该管道。')
+        : t('Staff will no longer be able to start this pipeline.', '员工将无法再启动该管道。');
+      const message = feedback();
+      const action = draftActions(ctx, approve ? t('Approve', '批准') : t('Revoke approval', '撤销批准'), close, approve ? 'primary' : 'danger');
+      const form = el('form', 'stack', details([[t('Pipeline', '管道'), pipe.name], [t('Customer', '客户'), customerName(ctx, pipe.customerId)]]),
+        el('p', '', statement), message, action.row);
+      body.append(form);
+      submitAction(ctx, form, action.submit, message, async () => {
+        await ctx.act('setApproval', {id:pipe.id, approved:approve});
+        close();
+        ctx.toast(t('Staff approval updated.', '已更新员工权限。'));
+      });
+    });
+  }
+  function runButton(ctx, pipe, beforeOpen) {
+    const t = ctx.t;
+    const permissions = pipe.approved && (operator(ctx) || same(pipe.customerId, ctx.identity.customerId));
+    const active = ctx.data.runs.some(r => same(r.pipelineId, pipe.id) && same(r.customerId, pipe.customerId) && isActive(r));
+    let label = t('Start run', '启动运行');
+    if (active) label = t('Run in progress', '正在执行');
+    else if (!pipe.approved) label = t('Approval required', '需要批准');
+    else if (pipe.connectionEnabled === false) label = t('Connection disabled', '连接已停用');
+    else if (pipe.runnerConnected !== true) label = t('Runner offline', '执行机离线');
+    const buttonNode = button(label, () => {
+      if (beforeOpen) beforeOpen();
+      if (operator(ctx)) window.AirpcErp.open(ctx, pipe);
+      else confirmRun(ctx, pipe);
+    });
+    buttonNode.disabled = active || !permissions || pipe.connectionEnabled === false || pipe.runnerConnected !== true;
+    return buttonNode;
+  }
+  function confirmRun(ctx, pipe) {
+    if (pipe.runnerConnected !== true || !pipe.approved || pipe.connectionEnabled === false ||
+        (!operator(ctx) && !same(ctx.identity.customerId, pipe.customerId))) return;
+    const t = ctx.t;
+    const title = t('Start pipeline run', '启动管道运行');
+    ctx.dialog(title, (body, close) => {
+      const message = feedback();
+      const action = draftActions(ctx, t('Start run', '启动运行'), close);
+      const note = t('The runner will use the saved settings for this pipeline. Track its progress in Run history.', '执行机将使用此管道已保存的设置，进度可在运行记录中查看。');
+      const form = el('form', 'stack', details([[t('Pipeline', '管道'), pipe.name], [t('Customer', '客户'), customerName(ctx, pipe.customerId)]]),
+        el('p', '', note), message, action.row);
+      body.append(form);
+      submitAction(ctx, form, action.submit, message, async () => {
+        // Retries after an unknown response must refer to the same request, even if the dialog is reopened.
+        const pending = ctx.pendingRuns;
+        const key = JSON.stringify([ctx.identity.username,pipe.customerId,pipe.id]);
+        if (!pending.has(key)) pending.set(key, crypto.randomUUID());
+        await ctx.act('startRun', {id:pipe.id, requestId:pending.get(key)});
+        pending.delete(key);
+        close();
+        ctx.toast(t('Run request accepted.', '运行请求已接受。'));
+      });
+    });
+  }
+  function pipelineDetails(ctx, pipe) {
+    const t = ctx.t;
+    ctx.dialog(pipe.name, (body, close) => {
+      const fields = [
+        [t('Pipeline ID', '管道编号'), String(pipe.id)], [t('Customer', '客户'), customerName(ctx, pipe.customerId)],
+        [t('Staff access', '员工权限'), approvalBadge(ctx, pipe)], [t('Description', '描述'), pipe.description || '—']
+      ];
+      if (operator(ctx)) {
+        const connection = pipe.connectionId && find(ctx.data.connections ?? [], pipe.connectionId);
+        const value = connection ? connection.name + (connection.enabled ? '' : t(' (disabled)', '（已停用）'))
+          : pipe.connectionId ? t('Connection unavailable', '连接不可用') : t('No API connection', '无 API 连接');
+        fields.push([t('API connection', 'API 连接'), value]);
+      }
+      body.append(details(fields));
+      const actions = el('div', 'form-actions');
+      if (operator(ctx)) {
+        actions.append(button(t('ERP setup', 'ERP 设置'), () => { close(); window.AirpcErp.open(ctx, pipe); }, 'primary'),
+          button(t('Edit pipeline', '编辑管道'), () => { close(); editPipeline(ctx, pipe); }),
+          button(pipe.approved ? t('Revoke approval', '撤销批准') : t('Approve for staff', '批准员工运行'), () => { close(); confirmApproval(ctx, pipe); }));
+      }
+      actions.append(runButton(ctx, pipe, close));
+      body.append(actions);
+    });
+  }
+  function pipelines(ctx) {
+    const t = ctx.t;
+    const hasCustomer = ctx.data.customers.some(c => !ctx.customerId || same(c.id, ctx.customerId));
+    let add;
+    if (operator(ctx)) add = hasCustomer
+      ? button(t('Add pipeline', '添加管道'), () => editPipeline(ctx), 'primary')
+      : button(t('Set up a customer', '设置客户'), () => ctx.navigate('customers'), 'primary');
+    const host = ctx.page(t('Pipelines', '数据管道'), operator(ctx)
+      ? t('Configure ERP tables, sync settings and staff access for each pipeline.', '配置每条管道的 ERP 表、同步设置和员工权限。')
+      : t('Run the pipelines approved for your workspace.', '运行已为您所在工作区批准的管道。'), add);
+    const catalogue = scope(ctx, ctx.data.pipelines).filter(p => operator(ctx) || p.approved);
+    const query = input('search', ctx.view.search);
+    query.placeholder = t('Search pipelines', '搜索管道');
+    const filters = el('div', 'toolbar', field(t('Search', '搜索'), query));
+    const approval = select([['', t('All approvals', '全部权限')], ['yes', t('Staff approved', '员工可运行')], ['no', t('Unapproved', '未获批准')]], ctx.view.approval);
+    if (operator(ctx)) filters.append(field(t('Staff access', '员工权限'), approval));
+    const results = el('div');
+    function paint() {
+      const term = query.value.toLocaleLowerCase().trim();
+      const rows = catalogue.filter(p => (!operator(ctx) || !approval.value || p.approved === (approval.value === 'yes'))
+        && [p.name, p.description, customerName(ctx, p.customerId)].join(' ').toLocaleLowerCase().includes(term));
+      if (!rows.length) {
+        let text = t('No pipelines match these filters.', '没有符合筛选条件的管道。');
+        if (!catalogue.length) text = operator(ctx) ? t('No pipelines in this workspace yet.', '此工作区尚无管道。')
+          : t('No approved pipelines are available in your workspace.', '您的工作区暂无获批管道。');
+        results.replaceChildren(el('div', 'empty', text)); return;
+      }
+      results.replaceChildren(table(t('Pipeline catalogue', '管道目录'), [
+        t('Pipeline', '管道'), t('Customer', '客户'), t('Staff access', '员工权限'),
+        ...(operator(ctx) ? [t('Configuration', '设置')] : []), t('Run', '运行')
+      ], rows.map(pipe => [
+        link(pipe.name, () => pipelineDetails(ctx, pipe)), customerName(ctx, pipe.customerId), approvalBadge(ctx, pipe),
+        ...(operator(ctx) ? [button(t('ERP setup', 'ERP 设置'), () => window.AirpcErp.open(ctx, pipe))] : []), runButton(ctx, pipe)
+      ])));
+    }
+    query.addEventListener('input', () => { ctx.view.search = query.value; paint(); });
+    approval.addEventListener('change', () => { ctx.view.approval = approval.value; paint(); });
+    host.append(el('section', 'panel', filters, results));
+    paint();
+  }
+  function runDetails(ctx, run) {
+    const t = ctx.t;
+    ctx.dialog(t('Run details', '运行详情') + ' · ' + run.id, (body, close) => {
+      body.append(details([
+        [t('Pipeline', '管道'), pipelineName(ctx, run.pipelineId)], [t('Customer', '客户'), customerName(ctx, run.customerId)],
+        [t('Requested by', '请求人'), run.actor || '—'], [t('Status', '状态'), stateBadge(ctx, run.status)],
+        [t('Requested (MYT)', '请求时间（马来西亚时间）'), localTime(ctx, run.requestedAt)],
+        [t('Started (MYT)', '开始时间（马来西亚时间）'), localTime(ctx, run.startedAt)],
+        [t('Finished (MYT)', '结束时间（马来西亚时间）'), localTime(ctx, run.finishedAt)],
+        [t('Result message', '结果消息'), run.message || '—']
+      ]), el('div', 'form-actions', button(t('Close', '关闭'), close)));
+    });
+  }
+  function historyFor(ctx, pipe) {
+    const t = ctx.t;
+    const records = scope(ctx, ctx.data.runs)
+      .filter(run => same(run.customerId, pipe.customerId) && same(run.pipelineId, pipe.id))
+      .sort((a,b) => (Date.parse(b.requestedAt) || 0) - (Date.parse(a.requestedAt) || 0));
+    const label = t('Run history', '运行记录');
+    const history = records.length ? table(label, [t('Run ID','运行编号'),t('Requested (MYT)','请求时间（MYT）'),t('Status','状态')],
+      records.map(run => [link(String(run.id),()=>runDetails(ctx,run)),localTime(ctx,run.requestedAt),stateBadge(ctx,run.status)])) :
+      el('p','muted',t('No runs recorded for this pipeline.', '此管道尚无运行记录。'));
+    return el('details','erp-pipeline-history',el('summary','',label),history);
+  }
+  function history(ctx) {
+    const t = ctx.t;
+    const refresh = button(t('Refresh', '刷新'), async () => {
+      refresh.disabled = true;
+      try { await ctx.refresh(); }
+      catch (ex) { ctx.toast(errorMessage(ctx, ex)); }
+      finally { refresh.disabled = false; }
+    });
+    const host = ctx.page(t('Run history', '运行记录'), t('Inspect run outcomes and timing in Malaysia time (MYT).', '按马来西亚时间（MYT）查看运行结果和时间。'), refresh);
+    const items = scope(ctx, ctx.data.runs).slice().sort((a,b) => (Date.parse(b.requestedAt) || 0) - (Date.parse(a.requestedAt) || 0));
+    const options = scope(ctx, ctx.data.pipelines).filter(p => operator(ctx) || p.approved || items.some(r => same(r.pipelineId, p.id)));
+    const pipeSelect = select([['',t('All pipelines','全部管道')], ...options.map(p => [p.id,p.name])], ctx.view.pipeline);
+    const legacyStates = [...new Set(items.map(run => run.status).filter(status =>
+      typeof status === 'string' && status.trim() && !Object.hasOwn(states, status)))].sort();
+    const statusSelect = select([['',t('All statuses','全部状态')], ...Object.entries(states).map(([key, labels]) => [key,t(...labels)]),
+      ...legacyStates.map(status => [status,status])], ctx.view.status);
+    const search = input('search', ctx.view.search);
+    search.placeholder = t('Run ID or requester', '运行编号或请求人');
+    const filters = el('div', 'toolbar', field(t('Search', '搜索'), search), field(t('Pipeline', '管道'), pipeSelect), field(t('Status', '状态'), statusSelect));
+    const results = el('div');
+    function paint() {
+      const term = search.value.trim().toLocaleLowerCase();
+      const rows = items.filter(r => (!pipeSelect.value || same(r.pipelineId, pipeSelect.value)) && (!statusSelect.value || r.status === statusSelect.value)
+        && [r.id, r.actor].join(' ').toLocaleLowerCase().includes(term));
+      if (!rows.length) {
+        results.replaceChildren(el('div', 'empty', items.length ? t('No runs match these filters.', '没有符合筛选条件的记录。')
+          : t('No runs have been recorded in this workspace.', '此工作区尚无运行记录。'))); return;
+      }
+      results.replaceChildren(table(t('Pipeline run history', '管道运行记录'), [
+        t('Run ID', '运行编号'), t('Pipeline', '管道'), t('Customer', '客户'), t('Requested (MYT)', '请求时间（MYT）'), t('Requested by', '请求人'), t('Status', '状态')
+      ], rows.map(run => [link(String(run.id), () => runDetails(ctx, run)), pipelineName(ctx, run.pipelineId), customerName(ctx, run.customerId),
+        localTime(ctx, run.requestedAt), run.actor || '—', stateBadge(ctx, run.status)])));
+    }
+    pipeSelect.addEventListener('change', () => { ctx.view.pipeline = pipeSelect.value; paint(); });
+    statusSelect.addEventListener('change', () => { ctx.view.status = statusSelect.value; paint(); });
+    search.addEventListener('input', () => { ctx.view.search = search.value; paint(); });
+    host.append(el('section', 'panel', filters, results));
+    paint();
+  }
+  window.AirpcJobs = {pipelines, history, historyFor};
+})();
+
+</script>
+<script>
+/* Tenant API registry. This screen stores connection metadata and never calls a customer's API. */
+(() => {
+  'use strict';
+
+  const authMethods = {
+    none: ['None', '无'],
+    apiKey: ['API key', 'API 密钥'],
+    oauth2: ['OAuth 2.0', 'OAuth 2.0'],
+    signed: ['Signed requests', '请求签名']
+  };
+
+  function el(tag, css, ...children) {
+    const node = document.createElement(tag);
+    if (css) node.className = css;
+    for (const child of children.flat()) if (child != null) node.append(child);
+    return node;
+  }
+
+  function btn(label, css, action) {
+    const node = el('button', css, label);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function select(name, pairs, current) {
+    const node = el('select', 'input');
+    node.name = name;
+    for (const [key, label] of pairs) {
+      const option = el('option', '', label);
+      option.value = key;
+      node.append(option);
+    }
+    node.value = current;
+    return node;
+  }
+
+  function scoped(ctx, rows, key = 'customerId') {
+    return ctx.customerId ? rows.filter(row => row[key] === ctx.customerId) : rows;
+  }
+
+  function customer(ctx, id) {
+    return ctx.data.customers.find(row => row.id === id)?.name || ctx.t('Unavailable', '无法获取');
+  }
+
+  function method(ctx, code) {
+    return Object.hasOwn(authMethods, code) ? ctx.t(...authMethods[code]) : ctx.t('Unknown', '未知');
+  }
+
+  function enabledBadge(ctx, value) {
+    return el('span', value ? 'badge good' : 'badge neutral', value ? ctx.t('Enabled', '已启用') : ctx.t('Disabled', '已停用'));
+  }
+
+  function summary(pairs) {
+    return el('dl', 'detail-grid', pairs.map(([label, value]) => el('div', '', el('dt', '', label), el('dd', '', value))));
+  }
+
+  function grid(caption, headings, rows, empty) {
+    const head = el('tr');
+    for (const label of headings) {
+      const th = el('th', '', label);
+      th.scope = 'col';
+      head.append(th);
+    }
+    const body = el('tbody', '', rows.map(cells => el('tr', '', cells.map(value => el('td', '', value)))));
+    if (!rows.length) {
+      const td = el('td', 'empty', empty);
+      td.colSpan = headings.length;
+      body.append(el('tr', '', td));
+    }
+    const table = el('table', 'data-table', el('thead', '', head), body);
+    table.setAttribute('aria-label', caption);
+    const wrap = el('div', 'table-wrap', table);
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', caption);
+    return wrap;
+  }
+
+  function baseAddress(raw) {
+    const text = raw.trim();
+    if (!/^https:\/\/[^/]/i.test(text) || text.length > 2048 || /[?#\\\s]/.test(text)) return null;
+    const authority = text.slice('https://'.length).split('/')[0];
+    if (authority.includes('@')) return null;
+    try {
+      const url = new URL(text);
+      return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? text : null;
+    } catch { return null; }
+  }
+
+  function input(name, type, limit, value) {
+    const node = el('input', 'input');
+    node.name = name;
+    node.type = type;
+    node.maxLength = limit;
+    node.required = true;
+    node.value = value || '';
+    return node;
+  }
+
+  function field(label, node, hint) {
+    return el('label', 'field', el('span', '', label), node, hint ? el('small', 'muted', hint) : null);
+  }
+
+  function formDialog(ctx, title, label, danger, build, success) {
+    ctx.dialog(title, (body, close) => {
+      const contents = el('div', 'form-grid');
+      const message = el('p', 'feedback');
+      message.setAttribute('role', 'alert');
+      message.hidden = true;
+      const cancel = btn(ctx.t('Cancel', '取消'), 'btn subtle', () => close());
+      const submit = el('button', danger ? 'btn danger' : 'btn primary', label);
+      submit.type = 'submit';
+      const form = el('form', 'stack', contents, message, el('div', 'form-actions', cancel, submit));
+      body.append(form);
+      const request = build(contents);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submit.disabled || !form.reportValidity()) return;
+        submit.disabled = cancel.disabled = true;
+        message.hidden = true;
+        form.setAttribute('aria-busy', 'true');
+        try {
+          const [action, payload] = request();
+          await ctx.act(action, payload);
+          close();
+          ctx.toast(success);
+        } catch (err) {
+          message.textContent = err?.message || ctx.t('Could not save this change. Try again.', '无法保存更改，请重试。');
+          message.hidden = false;
+        } finally {
+          submit.disabled = cancel.disabled = false;
+          form.removeAttribute('aria-busy');
+        }
+      });
+    });
+  }
+
+  function edit(ctx, connection) {
+    const t = ctx.t;
+    const clients = scoped(ctx, ctx.data.customers, 'id');
+    const title = connection ? t('Edit API connection', '编辑 API 连接') : t('Add API connection', '添加 API 连接');
+    const action = connection ? t('Save changes', '保存更改') : t('Add connection', '添加连接');
+    formDialog(ctx, title, action, false, fields => {
+      const preferredId = clients.find(c => c.id === ctx.view.customer)?.id;
+      const customerId = connection?.customerId || ctx.customerId || preferredId || (clients.length === 1 ? clients[0].id : '');
+      const customerChoice = select('customerId', [['', t('Choose a customer', '选择客户')], ...clients.map(c => [c.id, c.name])], customerId);
+      customerChoice.required = true;
+      const name = input('name', 'text', 160, connection?.name);
+      const address = input('baseUrl', 'url', 2048, connection?.baseUrl);
+      address.autocapitalize = 'none';
+      address.spellcheck = false;
+      address.placeholder = 'https://erp.example.com/api';
+      const authType = select('authType', Object.keys(authMethods).map(key => [key, method(ctx, key)]), connection?.authType || 'none');
+      fields.append(connection ? summary([[t('Customer', '客户'), customer(ctx, customerId)]]) : field(t('Customer', '客户'), customerChoice),
+        field(t('Connection name', '连接名称'), name),
+        field(t('Base URL', '基础 URL'), address, t('Enter the HTTPS address without credentials, query parameters or a fragment.', '请输入 HTTPS 地址，去除凭据、查询参数及片段。')),
+        field(t('Authentication method', '身份验证方式'), authType,
+          t('Choose how this service authenticates. Your developer configures credentials on the server.', '选择此服务的身份验证方式。凭据由开发人员在服务器端配置。')));
+      return () => {
+        const value = name.value.trim();
+        if (!value) { name.focus(); throw new Error(t('Enter a connection name.', '请输入连接名称。')); }
+        const url = baseAddress(address.value);
+        if (!url) {
+          address.focus();
+          throw new Error(t('Use an absolute HTTPS URL without a username, password, query or fragment.', '请填写完整的 HTTPS 地址，去除用户名、密码、查询参数及片段。'));
+        }
+        const common = {name: value, baseUrl: url, authType: authType.value};
+        return connection ? ['updateConnection', {id: connection.id, ...common}]
+          : ['createConnection', {customerId: customerChoice.value, ...common}];
+      };
+    }, t('API connection saved.', '已保存 API 连接。'));
+  }
+
+  function changeState(ctx, connection) {
+    const t = ctx.t;
+    const enabled = !connection.enabled;
+    const action = enabled ? t('Enable connection', '启用连接') : t('Disable connection', '停用连接');
+    formDialog(ctx, action, action, !enabled, fields => {
+      fields.append(el('p', '', enabled
+        ? t('Allow this connection to be used for new pipeline runs?', '是否允许新管道任务使用此连接？')
+        : t('Stop new pipeline runs from using this connection?', '是否禁止新管道任务使用此连接？')),
+        summary([[t('Connection', '连接'), connection.name], [t('Customer', '客户'), customer(ctx, connection.customerId)]]));
+      return () => ['setConnectionEnabled', {id: connection.id, enabled}];
+    }, t('Connection status updated.', '已更新连接状态。'));
+  }
+
+  function detail(ctx, item) {
+    const t = ctx.t;
+    const host = ctx.page(item.name, customer(ctx, item.customerId),
+      btn(t('Edit connection', '编辑连接'), 'btn primary', () => edit(ctx, item)));
+    const pipelines = ctx.data.pipelines.filter(p => p.customerId === item.customerId && p.connectionId === item.id);
+    host.append(btn(t('← API connections', '← API 连接'), 'btn subtle', () => { delete ctx.view.detailId; connections(ctx); }),
+      el('section', 'panel stack', el('h2', '', t('Connection details', '连接详情')),
+        summary([[t('Base URL', '基础 URL'), item.baseUrl], [t('Authentication method', '身份验证方式'), method(ctx, item.authType)],
+          [t('Customer', '客户'), customer(ctx, item.customerId)], [t('Availability', '可用状态'), enabledBadge(ctx, item.enabled)]]),
+        el('div', 'form-actions', btn(item.enabled ? t('Disable connection', '停用连接') : t('Enable connection', '启用连接'),
+          item.enabled ? 'btn danger' : 'btn primary', () => changeState(ctx, item)))),
+      el('section', 'panel stack', el('h2', '', t('Pipelines using this API', '使用此 API 的管道')),
+        grid(t('Pipelines using this API', '使用此 API 的管道'), [t('Pipeline', '管道'), t('Staff approval', '员工运行权限')],
+          pipelines.map(p => [p.name, p.approved ? t('Approved', '已批准') : t('Unapproved', '未获批准')]),
+          t('No pipelines are assigned to this connection.', '此连接尚未分配管道。'))));
+  }
+
+  function connections(ctx) {
+    const t = ctx.t;
+    if (ctx.identity?.role !== 'operator') {
+      ctx.page(t('Operator access required', '仅运营管理员可访问'), t('Return to your workspace to see your pipelines.', '请返回您的工作区查看管道。'));
+      return;
+    }
+    const clients = scoped(ctx, ctx.data.customers, 'id');
+    const items = scoped(ctx, ctx.data.connections);
+    const current = items.find(c => c.id === ctx.view.detailId);
+    if (current) { detail(ctx, current); return; }
+    delete ctx.view.detailId;
+    const create = btn(t('Add API connection', '添加 API 连接'), 'btn primary', () => edit(ctx));
+    create.disabled = !clients.length;
+    const host = ctx.page(t('API connections', 'API 连接'),
+      t('Manage the endpoints and authentication methods used by each customer.', '管理各客户使用的 API 端点及身份验证方式。'), create);
+    const search = input('search', 'search', 2048, ctx.view.search);
+    search.required = false;
+    search.placeholder = t('Search name or endpoint', '搜索名称或端点');
+    search.setAttribute('aria-label', search.placeholder);
+    const client = select('customer-filter', [['', t('All customers', '所有客户')], ...clients.map(c => [c.id, c.name])],
+      ctx.customerId || (clients.some(c => c.id === ctx.view.customer) ? ctx.view.customer : ''));
+    client.setAttribute('aria-label', t('Filter by customer', '按客户筛选'));
+    client.disabled = Boolean(ctx.customerId);
+    const state = select('status-filter', [['', t('All statuses', '所有状态')], ['enabled', t('Enabled', '已启用')], ['disabled', t('Disabled', '已停用')]], ctx.view.status || '');
+    state.setAttribute('aria-label', t('Filter by availability', '按可用状态筛选'));
+    const results = el('div');
+    const count = el('span', 'muted');
+    count.setAttribute('role', 'status');
+    function draw() {
+      ctx.view.search = search.value;
+      if (!ctx.customerId) ctx.view.customer = client.value;
+      ctx.view.status = state.value;
+      const term = search.value.trim().toLowerCase();
+      const itemsShown = items.filter(c => (!client.value || c.customerId === client.value) &&
+        (!state.value || c.enabled === (state.value === 'enabled')) &&
+        [c.name, c.baseUrl, customer(ctx, c.customerId)].some(text => (text ?? '').toLowerCase().includes(term)));
+      const rows = itemsShown.map(c => [
+        btn(c.name, 'row-link', () => { ctx.view.detailId = c.id; detail(ctx, c); }),
+        customer(ctx, c.customerId), c.baseUrl, method(ctx, c.authType), enabledBadge(ctx, c.enabled)
+      ]);
+      count.textContent = t(rows.length === 1 ? '1 connection' : rows.length + ' connections', rows.length + ' 个连接');
+      results.replaceChildren(grid(t('Customer API connections', '客户 API 连接'), [t('Connection', '连接'), t('Customer', '客户'),
+        t('Base URL', '基础 URL'), t('Authentication', '身份验证'), t('Availability', '可用状态')], rows,
+        term || state.value || (client.value && !ctx.customerId) ? t('No connections match these filters.', '没有符合筛选条件的连接。')
+          : t('No API connections have been added to this workspace.', '此工作区尚未添加 API 连接。')));
+    }
+    search.addEventListener('input', draw);
+    client.addEventListener('change', draw);
+    state.addEventListener('change', draw);
+    host.append(el('section', 'panel stack', el('div', 'toolbar', search, client, state, count), results));
+    if (!clients.length) host.prepend(el('div', 'panel toolbar', el('p', '', t('Add a customer before registering API connections.', '请先添加客户，再登记 API 连接。')),
+      btn(t('Go to customers', '前往客户页面'), 'btn subtle', () => ctx.navigate('customers'))));
+    draw();
+  }
+
+  window.AirpcConnections = {connections};
+})();
+
+</script>
+<script>
+/* The shell and screens use one workspace adapter. Authentication is provided separately. */
+(() => {
+  'use strict';
+  let session = null;
+  let toastTimer;
+  let sessionSerial = 0;
+  const appRoot = () => document.getElementById('airpc-app');
+  const pages = {
+    overview: ['Overview', '概览'], customers: ['Customers', '客户'], connections: ['API connections', 'API 连接'],
+    staff: ['Staff access', '员工权限'], pipelines: ['Pipelines', '数据管道'], history: ['Run history', '运行记录']
+  };
+  const icons = {
+    overview: ['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+    customers: ['M3 21h18 M5 21V6l9-3v18 M14 9h5v12 M8 8v1 M11 7v1 M8 12v1 M11 11v1 M8 16v1 M11 15v1'],
+    connections: ['M9 14l6-6 M8 9l-3 3a4 4 0 0 0 6 6l3-3 M10 7l3-3a4 4 0 0 1 6 6l-3 3'],
+    staff: ['M3 20v-2c0-3 3-5 7-5s7 2 7 5v2 M16 4a4 4 0 0 1 0 7 M19 14c2 1 3 2 3 5', 'M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
+    pipelines: ['M3 4h6v6H3z M15 14h6v6h-6z M6 10v5c0 1.7 1.3 3 3 3h6 M9 7h6c1.7 0 3 1.3 3 3v4'],
+    history: ['M3 10a9 9 0 1 1 1 7 M3 4v6h6 M12 7v5l4 2'],
+    light: ['M12 1v2 M12 21v2 M1 12h2 M21 12h2 M4 4l2 2 M18 18l2 2 M4 20l2-2 M18 6l2-2', 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0'],
+    dark: ['M20 15A8 8 0 0 1 9 4a9 9 0 1 0 11 11z'],
+    logout: ['M10 4H4v16h6 M10 12h11 M17 8l4 4-4 4'],
+    arrow: ['M5 12h14 M13 6l6 6-6 6'], chevron: ['M9 5l7 7-7 7'],
+    menu: ['M3 6h18 M3 12h18 M3 18h18'], close: ['M5 5l14 14 M19 5L5 19']
+  };
+  function el(tag, attrs = {}, ...children) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k === 'className' || k === 'class') n.className = v;
+      else n.setAttribute(k, v === true ? '' : String(v));
+    }
+    children.flat(Infinity).forEach(c => { if (c != null && c !== false) n.append(c instanceof Node ? c : String(c)); });
+    return n;
+  }
+  function icon(name) {
+    const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns,'svg');
+    for (const [k,v] of Object.entries({viewBox:'0 0 24 24',width:19,height:19,fill:'none',stroke:'currentColor','stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'})) svg.setAttribute(k,v);
+    for (const d of icons[name] || []) {const p=document.createElementNS(ns,'path'); p.setAttribute('d',d); svg.append(p);}
+    return svg;
+  }
+  function preference(name,value) { try { if (value!==undefined) localStorage.setItem('airpc.'+name,value); else return localStorage.getItem('airpc.'+name); } catch { /* The browser may restrict preference storage. */ } }
+  const t = (en,zh) => session?.lang === 'zh' ? zh : en;
+  const allowed = () => session.identity.role === 'operator' ? Object.keys(pages) : ['overview','pipelines','history'];
+  const statusWords = {queued:['Queued','排队中'],running:['Running','运行中'],succeeded:['Succeeded','成功'],failed:['Failed','失败'],cancelled:['Cancelled','已取消']};
+  const route = () => {const p=location.hash.replace(/^#\/?/,''); return allowed().includes(p) ? p : 'overview';};
+  function navigate(p) {if (!session || !allowed().includes(p)) return; toggleMenu(false); if(route() !== p) location.hash='/'+p; else draw();}
+  function toggleMenu(show) {
+    const root=appRoot(); root.classList.toggle('menu-open', show);
+    root.querySelector('.ws-menu')?.setAttribute('aria-expanded', String(show));
+    if(show) root.querySelector('.ws-nav-item[aria-current="page"]')?.focus();
+  }
+  function toast(text) {
+    if(!session) return;
+    let n=document.getElementById('ws-toast');
+    if (!n) {n=el('div',{id:'ws-toast',role:'status','aria-live':'polite'}); appRoot().append(n);}
+    n.hidden=false; n.textContent=text; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{n.hidden=true;},5200);
+  }
+  function dialog(title,build) {
+    const trigger=document.activeElement;
+    const box=el('dialog',{class:'ws-dialog','aria-label':title});
+    const body=el('div',{class:'ws-dialog-body'});
+    const close=()=>{if(box.open) box.close();};
+    box.append(el('div',{class:'ws-dialog-head'},el('h2',{},title),el('button',{type:'button',class:'btn subtle','aria-label':t('Close','关闭'),onClick:close},icon('close'))),body);
+    appRoot().append(box);
+    box.addEventListener('close',()=>{box.remove(); if(trigger?.isConnected)trigger.focus(); else document.querySelector('#ws-content h1')?.focus();},{once:true});
+    build(body,close); box.showModal();
+  }
+  function page(title,description,action) {
+    const root=document.getElementById('ws-content');
+    const head=el('div',{class:'page-head'},el('div',{class:'page-intro'},el('h1',{tabindex:'-1'},title),description?el('p',{},description):null),action?el('div',{class:'page-actions'},action):null);
+    const body=el('div',{class:'page-body'}); root.replaceChildren(head,body); return body;
+  }
+  function dateText(v,options) {
+    if(!v || Number.isNaN(Date.parse(v))) return '—';
+    return new Intl.DateTimeFormat(session.lang === 'zh'?'zh-CN':'en-MY',options).format(new Date(v));
+  }
+  function overview(ctx) {
+    const op=ctx.identity.role==='operator'; const selected=ctx.customerId;
+    const inScope=x=>!selected || String(x.customerId)===String(selected);
+    const pipelines=ctx.data.pipelines.filter(inScope), conns=ctx.data.connections.filter(inScope);
+    const customers=ctx.data.customers.filter(c=>!selected||String(c.id)===String(selected));
+    const runs=ctx.data.runs.filter(inScope).sort((a,b)=>String(b.requestedAt).localeCompare(String(a.requestedAt)));
+    const active=runs.filter(r=>r.status==='running'||r.status==='queued');
+    const body=page(t('Workspace overview','工作区概览'),
+      selected ? customers[0]?.name || t('Selected customer','所选客户') : t('API connections, pipeline approvals and recent runs across your workspaces.','查看各工作区的 API 连接、管道审批及近期运行情况。'));
+    const stat=(title,value,note,which)=>el('button',{type:'button',class:'stat-card',onClick:()=>navigate(which)},el('span',{class:'stat-label'},title,icon(which)),el('strong',{class:'stat-value'},value),el('span',{class:'stat-note'},note));
+    const approved=pipelines.filter(p=>p.approved).length;
+    body.append(el('div',{class:'stats-grid'},op ? stat(t('Customers','客户'),customers.length,t('Customer workspaces','客户工作区'),'customers') : null,
+      op ? stat(t('API connections','API 连接'),conns.length,t('Enabled','已启用')+' · '+conns.filter(c=>c.enabled).length,'connections') : null,
+      stat(t('Pipelines','数据管道'),pipelines.length,t('Approved for staff','已批准员工运行')+' · '+approved,'pipelines'),
+      stat(t('Active runs','当前任务'),active.length,t('Queued or running','排队中或运行中'),'history')));
+    const chart=el('section',{class:'overview-card'}), act=el('section',{class:'overview-card'});
+    chart.append(el('div',{class:'overview-head'},el('h2',{},t('Run activity','运行活动')),el('span',{class:'muted'},t('Last 7 days','最近七天'))));
+    const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);const end=new Date(d);end.setDate(end.getDate()+1);return {d,n:runs.filter(r=>Date.parse(r.requestedAt)>=+d&&Date.parse(r.requestedAt)<+end).length};});
+    const max=Math.max(1,...days.map(x=>x.n));
+    const bars=el('div',{class:'ws-chart',role:'img','aria-label':days.map(x=>dateText(x.d.toISOString(),{month:'short',day:'numeric'})+' '+x.n).join(', ')});
+    days.forEach(({d,n})=>{const column=el('div',{class:'ws-chart-column'},el('small',{},n));const bar=el('span',{class:'ws-chart-bar'});bar.style.height=Math.max(2,n/max*88)+'px';column.append(bar,el('small',{},dateText(d.toISOString(),{weekday:'short'})));bars.append(column);});
+    chart.append(days.some(day=>day.n>0) ? bars : el('p',{class:'empty'},t('No runs in the last seven days.','最近七天尚无运行记录。')));
+    act.append(el('div',{class:'overview-head'},el('h2',{},t('Recent runs','最近运行')),el('button',{type:'button',class:'row-link',onClick:()=>navigate('history')},t('View history','查看运行记录'),icon('arrow'))));
+    const activity=el('div',{class:'activity-list'});
+    for(const r of runs.slice(0,4)){
+      const p=pipelines.find(x=>x.id===r.pipelineId);
+      activity.append(el('div',{class:'activity-row'},el('div',{},el('strong',{},p?.name||t('Pipeline','数据管道')),el('small',{class:'muted'},dateText(r.requestedAt,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))),el('span',{class:'badge '+(Object.hasOwn(statusWords,r.status)?r.status:'')},t(...(Object.hasOwn(statusWords,r.status)?statusWords[r.status]:[r.status,r.status])))));
+    }
+    if(!runs.length) activity.append(el('p',{class:'empty'},t('No runs recorded in this workspace.','此工作区尚无运行记录。')));
+    act.append(activity);body.append(el('div',{class:'overview-grid'},chart,act));
+  }
+  function currentCtx(p) {
+    const owner=session;
+    return {root:document.getElementById('ws-content'),data:session.data,identity:session.identity,
+      expireSession:()=>{if(owner===session)owner.onExpired();},
+      view:session.views[p] ||= {},pendingRuns:session.pendingRuns,customerId:session.customerId,t,el,page,dialog,act,refresh,toast,navigate};
+  }
+  function paintMain(){
+    if(!session)return;const p=route();
+    if(session.failure){
+      const body=page(t('Workspace unavailable','工作区暂时无法使用'),session.failure);
+      body.append(el('button',{class:'btn primary',type:'button',onClick:()=>refresh().catch(()=>{})},t('Retry','重试'))); return;
+    }
+    if(!session.data){page(t('Loading workspace…','正在加载工作区…'),'');return;}
+    const ctx=currentCtx(p);
+    if(p==='overview') overview(ctx);
+    else if(p==='connections') window.AirpcConnections.connections(ctx);
+    else if(p==='customers'||p==='staff') window.AirpcDirectory[p](ctx);
+    else window.AirpcJobs[p](ctx);
+  }
+  function selectScope(value){session.customerId=value; session.views={}; draw();}
+  function draw(){
+    if(!session)return;
+    const root=appRoot(), p=route(), active=session;
+    const oldLayout=root.querySelector('.ws-layout');
+    const rail=el('aside',{class:'ws-sidebar',id:'ws-sidebar','aria-label':t('Workspace navigation','工作区导航')});
+    const brand=el('div',{class:'ws-brand'},el('span',{class:'ws-mark','aria-hidden':'true'},el('i'),el('i'),el('i')),el('div',{class:'ws-brand-copy'},el('strong',{},'AIRPC'),el('small',{},t('Control Centre','控制中心'))));
+    const nav=el('nav',{class:'ws-nav','aria-label':t('Workspace','工作区')},el('span',{class:'ws-nav-label'},t('Workspace','工作区')));
+    for(const k of allowed())nav.append(el('a',{class:'ws-nav-item',href:'#/'+k,'aria-current':k===p?'page':null,onClick:e=>{e.preventDefault(); navigate(k);}},icon(k),el('span',{},t(...pages[k]))));
+    const foot=el('div',{class:'ws-foot'},el('div',{class:'ws-identity'},el('span',{class:'ws-avatar','aria-hidden':'true'},session.identity.username.slice(0,2).toUpperCase()),el('div',{},el('strong',{},session.identity.username),el('small',{},session.identity.role==='operator'?t('Platform operator','平台运营管理员'):t('Customer staff','客户员工')))));
+    foot.append(el('button',{type:'button',class:'ws-nav-item',onClick:async e=>{const b=e.currentTarget;b.disabled=true;try{await active.onSignOut();}catch(err){if(active===session){toast(err.message||t('Unable to sign out. Try again.','无法退出，请重试。')); b.disabled=false;}}}},icon('logout'),t('Sign out','退出登录')));
+    rail.append(brand,nav,foot);
+    const top=el('div',{class:'ws-topbar'},el('button',{class:'ws-menu',type:'button','aria-controls':'ws-sidebar','aria-expanded':'false','aria-label':t('Open navigation','打开导航'),onClick:()=>toggleMenu(true)},icon('menu')),
+      el('div',{class:'ws-crumb'},t('Workspace','工作区'),icon('chevron'),el('strong',{},t(...pages[p]))));
+    const actions=el('div',{class:'ws-top-actions'});
+    if(session.data && session.identity.role==='operator'){
+      const scope=el('select',{class:'ws-customer','aria-label':t('Customer workspace','客户工作区'),onChange:e=>selectScope(e.target.value)},el('option',{value:''},t('All customers','所有客户')));
+      for(const c of session.data.customers)scope.append(el('option',{value:c.id},c.name));scope.value=session.customerId;actions.append(scope);
+    }
+    const langButton=el('button',{type:'button',class:'btn subtle',onClick:()=>{session.lang=session.lang==='en'?'zh':'en';preference('language',session.lang);draw();}},session.lang==='en'?'中文':'English');
+    const themeButton=el('button',{type:'button',class:'btn subtle','aria-label':session.theme==='dark'?t('Light mode','浅色模式'):t('Dark mode','深色模式'),onClick:()=>{session.theme=session.theme==='dark'?'light':'dark';preference('theme',session.theme);draw();}},icon(session.theme==='dark'?'light':'dark'));
+    actions.append(el('div',{class:'ws-utilities'},langButton,themeButton));top.append(actions);
+    const main=el('div',{class:'ws-main'},top);
+    const content=el('div',{id:'ws-content',class:'ws-content',role:'main',tabindex:'-1'}); main.append(content);
+    const layout=el('div',{class:'ws-layout'},rail,el('button',{type:'button',class:'ws-overlay',tabindex:'-1','aria-label':t('Close navigation','关闭导航'),onClick:()=>toggleMenu(false)}),main);
+    if(oldLayout)oldLayout.replaceWith(layout);else root.prepend(layout);
+    document.documentElement.lang=session.lang==='zh'?'zh-Hans':'en'; document.documentElement.dataset.theme=session.theme;
+    document.title=t(...pages[p])+' · AIRPC'; paintMain();
+  }
+  async function refresh(){
+    const s=session;if(!s)return;const seq=++s.loadSeq;
+    try{const data=await s.adapter.load();if(s!==session||s.loadSeq!==seq)return;
+      s.data=data;s.failure='';if(s.customerId&&!data.customers.some(c=>c.id===s.customerId))s.customerId='';draw();
+    }catch(err){if(s!==session||s.loadSeq!==seq)return;if(err.status===401){s.onExpired();return;}
+      s.data=null;s.failure=err.message||t('Workspace data could not be loaded.','无法加载工作区数据。');draw();throw err;}
+  }
+  async function act(name,payload){
+    const s=session;
+    if(!s)throw new Error('Session expired.');
+    let result;try{result=await s.adapter.mutate(name,payload);}catch(err){if(s===session&&err.status===401)s.onExpired();throw err;}
+    if(s===session){try{await refresh();}catch{/* The committed write succeeded. The retry control reloads the view. */}}
+    return result;
+  }
+  function close(){
+    if(!session)return;session=null;clearTimeout(toastTimer);
+    const root=appRoot();for(const d of root.querySelectorAll('dialog[open]'))d.close();
+    root.replaceChildren();root.hidden=true;root.classList.remove('menu-open');
+  }
+  function open({identity,onSignOut,onExpired}){
+    if(!identity||!['operator','staff'].includes(identity.role))throw new Error('Unsupported role.');
+    close();
+    const theme=preference('theme');
+    session={id:++sessionSerial,identity,onSignOut,onExpired:onExpired||(()=>close()),data:null,loadSeq:0,views:{},pendingRuns:new Map(),customerId:'',failure:'',
+      lang:preference('language')==='zh'?'zh':'en',theme:['dark','light'].includes(theme)?theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light',
+      adapter:window.AirpcData.create({identity})};
+    appRoot().hidden=false;draw();return refresh().catch(()=>{});
+  }
+  window.addEventListener('hashchange',()=>{if(session){toggleMenu(false);draw();document.querySelector('#ws-content h1')?.focus();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&appRoot()?.classList.contains('menu-open')){toggleMenu(false);appRoot().querySelector('.ws-menu')?.focus();}});
+  window.AirpcWorkspace={open,close};
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const shell = byId('login-shell');
+  const workspace = byId('airpc-app');
+  const strings = {
+    en: {
+      portal: 'Operations portal', operations: 'Customer operations', pipeline: 'Pipeline', centre: 'Control Centre',
+      access: 'Portal access', loginTitle: 'Sign in to AIRPC', username: 'Username', password: 'Password',
+      signin: 'Sign in', signing: 'Signing in…', checking: 'Checking your session…',
+      signedOut: 'You’ve signed out.', expired: 'Your session expired. Sign in again.',
+      invalid: 'Check your username and password and try again.', forbidden: 'This account cannot access the workspace.',
+      busy: 'Too many attempts. Wait a moment before trying again.',
+      unavailable: 'The sign-in service is temporarily unavailable. Try again shortly.',
+      network: 'Unable to reach the portal. Check your connection and try again.', failed: 'The portal could not complete the request. Try again.',
+      cookie: 'Your session could not be confirmed. Allow cookies for this site and try signing in again.',
+      logoutFailed: 'Sign-out could not be confirmed. Try signing out again.',
+      localFile: 'Open https://airpc.my after publishing to sign in and load the database.',
+      languageSwitch: 'Switch to Simplified Chinese', dark: 'Dark mode', light: 'Light mode'
+    },
+    zh: {
+      portal: '运营门户', operations: '客户运营', pipeline: '数据管道', centre: '控制中心',
+      access: '门户入口', loginTitle: '登录 AIRPC', username: '用户名', password: '密码',
+      signin: '登录', signing: '正在登录…', checking: '正在检查登录状态…',
+      signedOut: '您已退出登录。', expired: '登录已过期，请重新登录。',
+      invalid: '请检查用户名和密码，然后重试。', forbidden: '此账号无法访问工作区。',
+      busy: '尝试次数过多，请稍后重试。', unavailable: '登录服务暂时不可用，请稍后重试。',
+      network: '无法连接到门户，请检查网络连接后重试。', failed: '门户未能完成请求，请重试。',
+      cookie: '无法确认您的登录状态。请允许此网站使用 Cookie，然后重新登录。',
+      logoutFailed: '无法确认是否已退出，请再次点击退出登录。',
+      localFile: '发布后，请打开 https://airpc.my 登录并加载数据库。',
+      languageSwitch: '切换至英文', dark: '深色模式', light: '浅色模式'
+    }
+  };
+
+  function preference(key, newValue) {
+    try {
+      if (newValue === undefined) return localStorage.getItem('airpc.' + key);
+      localStorage.setItem('airpc.' + key, newValue);
+    } catch { /* Preferences are optional. */ }
+  }
+  let language;
+  let theme;
+  function loadPreferences() {
+    language = preference('language') === 'zh' ? 'zh' : 'en';
+    theme = preference('theme');
+    if (theme !== 'dark' && theme !== 'light') {
+      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+  }
+  let phase = '';
+  let feedback = '';
+  let error = false;
+  let signedIn = false;
+  let generation = 0;
+
+  function render() {
+    if (signedIn) return;
+    const copy = strings[language];
+    document.documentElement.lang = language === 'zh' ? 'zh-Hans' : 'en';
+    document.documentElement.dataset.theme = theme;
+    document.title = copy.access + ' · AIRPC';
+    shell.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy[node.dataset.copy]; });
+    byId('access').setAttribute('aria-label', copy.access);
+    byId('language').textContent = language === 'en' ? '简体中文' : 'English';
+    byId('language').lang = language === 'en' ? 'zh-Hans' : 'en';
+    byId('language').setAttribute('aria-label', copy.languageSwitch);
+    byId('theme').textContent = theme === 'dark' ? copy.light : copy.dark;
+    byId('theme').setAttribute('aria-label', byId('theme').textContent);
+    byId('submit-text').textContent = phase === 'signing' ? copy.signing : copy.signin;
+    byId('submit').disabled = Boolean(phase);
+    byId('message').classList.toggle('error', error);
+    byId('message').textContent = copy[phase || feedback] || '';
+  }
+
+  byId('language').addEventListener('click', () => {
+    language = language === 'en' ? 'zh' : 'en';
+    preference('language', language);
+    render();
+  });
+  byId('theme').addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    preference('theme', theme);
+    render();
+  });
+
+  class AuthError extends Error {
+    constructor(key, status) { super(key); this.key = key; this.status = status; }
+  }
+  async function request(path, payload) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90000);
+    const options = {
+      credentials: 'same-origin', mode: 'same-origin', cache: 'no-store',
+      redirect: 'error', signal: controller.signal
+    };
+    if (payload !== undefined) {
+      options.method = 'POST';
+      options.referrerPolicy = 'same-origin';
+      options.headers = { 'Content-Type': 'application/json' };
+      options.body = JSON.stringify(payload);
+    }
+    try {
+      let response;
+      try { response = await fetch(path, options); } catch { throw new AuthError('network'); }
+      if (!response.ok) {
+        const code = response.status;
+        const key = { 401: 'invalid', 403: 'forbidden', 429: 'busy' }[code] || (code >= 500 ? 'unavailable' : 'failed');
+        throw new AuthError(key, code);
+      }
+      if (path !== '/api/me') return;
+      const user = await response.json();
+      if (!user || !['operator', 'staff'].includes(user.role)) throw new AuthError('forbidden');
+      if (typeof user.username !== 'string' || !user.username.trim()) throw new AuthError('failed');
+      const identity = { username: user.username, role: user.role };
+      if (user.role === 'staff') {
+        if (typeof user.customerId !== 'string' || !user.customerId.trim()) throw new AuthError('forbidden');
+        identity.customerId = user.customerId;
+      }
+      return identity;
+    } finally { clearTimeout(timer); }
+  }
+
+  function showLogin(message = '', focus = false) {
+    generation++;
+    signedIn = false;
+    phase = '';
+    feedback = message;
+    error = message === 'expired';
+    window.AirpcWorkspace?.close();
+    workspace.hidden = true;
+    shell.hidden = false;
+    byId('login').reset();
+    loadPreferences();
+    render();
+    if (focus) byId('login-title').focus();
+  }
+  async function openWorkspace(identity, ticket) {
+    if (ticket !== generation) return;
+    signedIn = true;
+    shell.hidden = true;
+    workspace.hidden = false;
+    byId('password').value = '';
+    try {
+      await window.AirpcWorkspace.open({
+        identity,
+        onExpired() { if (ticket === generation) showLogin('expired', true); },
+        async onSignOut() {
+          if (ticket !== generation) return;
+          try { await request('/api/logout', {}); }
+          catch (err) {
+            if (err.status !== 401) {
+              const currentLanguage = document.documentElement.lang.startsWith('zh') ? 'zh' : 'en';
+              throw new Error(strings[currentLanguage].logoutFailed);
+            }
+          }
+          if (ticket === generation) showLogin('signedOut', true);
+        }
+      });
+    } catch (err) {
+      if (ticket !== generation) return;
+      showLogin(err.status === 401 ? 'expired' : 'failed', true);
+      error = true;
+      render();
+    }
+  }
+  async function authenticate(withPassword) {
+    if (location.protocol === 'file:') {
+      byId('login').hidden = true;
+      feedback = 'localFile';
+      render();
+      return;
+    }
+    if (phase || signedIn) return;
+    const ticket = ++generation;
+    phase = withPassword ? 'signing' : 'checking';
+    feedback = '';
+    error = false;
+    render();
+    try {
+      if (withPassword) {
+        await request('/api/login', { username: byId('username').value.trim(), password: byId('password').value });
+        if (ticket !== generation) return;
+        byId('password').value = '';
+      }
+      let identity;
+      try { identity = await request('/api/me'); }
+      catch (err) {
+        if (withPassword && err.status === 401) throw new AuthError('cookie');
+        throw err;
+      }
+      await openWorkspace(identity, ticket);
+    } catch (err) {
+      if (ticket !== generation) return;
+      if (withPassword || err.status !== 401) {
+        feedback = err.key || 'failed';
+        error = true;
+      }
+    } finally {
+      if (ticket === generation) {
+        phase = '';
+        render();
+        if (feedback === 'invalid') byId('password').select();
+      }
+    }
+  }
+  byId('login').addEventListener('submit', event => {
+    event.preventDefault();
+    if (byId('login').reportValidity()) void authenticate(true);
+  });
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) showLogin();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) { showLogin(); void authenticate(false); }
+  });
+  loadPreferences();
+  void authenticate(false);
+})();
+
+</script>
+</body>
+</html>

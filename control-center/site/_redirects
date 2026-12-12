@@ -1,0 +1,3 @@
+https://www.airpc.my/* https://airpc.my/:splat 301!
+https://apipull.netlify.app/* https://airpc.my/:splat 301!
+/api/* https://api-portal-fqbmfrdpb8erc6fg.malaysiawest-01.azurewebsites.net/api/:splat 200!

@@ -22,3 +22,8 @@ wheels/
 
 # macOS
 .DS_Store
+
+# Control center build output (dist/ is already covered above)
+control-center/backend/bin/
+control-center/backend/obj/
+airpc-build.*/

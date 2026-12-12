@@ -98,6 +98,10 @@ input:not([type=checkbox]):hover{border-color:var(--line2)}
 input:not([type=checkbox]):focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
 input::placeholder{color:var(--mut);opacity:.8}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--acc);flex:none}
+.num{display:flex;gap:6px}
+.num input{flex:1;min-width:0;appearance:textfield;-moz-appearance:textfield}
+.num input::-webkit-inner-spin-button,.num input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.num .btn{flex:none;width:44px;height:44px;padding:0;border-radius:var(--r);font-size:20px}
 
 .seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:var(--seg);border-radius:14px;gap:2px}
 .seg label{margin:0;cursor:pointer;position:relative}
@@ -351,7 +355,8 @@ pre .l-dim{color:var(--mut)}
       <div data-j="erp_sync">
         <h3>Speed and limits</h3>
         <div class="grid2">
-          <label class="field"><span class="lab">ERP connections<i class="i" tabindex="0" data-tip="How many requests run at once, 1 to 10. The ERP allows 26 in total, shared with staff. Higher is faster but can lock staff out.">?</i></span><input type="number" name="max_workers" min="1" max="10"></label>
+          <label class="field"><span class="lab">Tasks<i class="i" tabindex="0" data-tip="How many tables are pulled at the same time. When one finishes, the next one starts.">?</i></span><input type="number" name="tasks" min="1" max="10" value="1"><span class="hint">tables at once</span></label>
+          <label class="field"><span class="lab">Workers per task<i class="i" tabindex="0" data-tip="ERP connections each task uses. Tasks × workers can be at most 10: the ERP allows 26 in total, shared with staff.">?</i></span><input type="number" name="max_workers" min="1" max="10"></label>
           <label class="field"><span class="lab">Save every<i class="i" tabindex="0" data-tip="Records per saved chunk. If a run stops, it resumes from the last saved chunk.">?</i></span><input type="number" name="chunk_size" min="1"><span class="hint">records</span></label>
           <label class="field"><span class="lab">Pause per request<i class="i" tabindex="0" data-tip="Seconds to wait before each ERP request. A longer pause is gentler on the ERP.">?</i></span><input type="number" name="pause_seconds" min="0"><span class="hint">seconds</span></label>
           <label class="field"><span class="lab">Wait on limit<i class="i" tabindex="0" data-tip="If the ERP says its connection limit is reached: 0 stops at once. A number waits that many minutes, then tries again, up to 3 times.">?</i></span><input type="number" name="limit_wait_minutes" min="0"><span class="hint">minutes, 0 = stop</span></label>
@@ -475,8 +480,12 @@ const I18N={
  "Source folder": "Folder sumber",
  "Top-level erp_raw files only. The firebird, backup and staging folders are skipped.": "Hanya fail erp_raw peringkat atas. Folder firebird, backup dan staging dilangkau.",
  "Speed and limits": "Kelajuan dan had",
- "ERP connections": "Sambungan ERP",
- "How many requests run at once, 1 to 10. The ERP allows 26 in total, shared with staff. Higher is faster but can lock staff out.": "Berapa banyak permintaan berjalan serentak, 1 hingga 10. ERP membenarkan 26 kesemuanya, dikongsi dengan kakitangan. Lebih tinggi lebih pantas tetapi boleh menyekat kakitangan.",
+ "Tasks": "Bilangan tugas",
+ "tables at once": "jadual serentak",
+ "How many tables are pulled at the same time. When one finishes, the next one starts.": "Berapa banyak jadual ditarik pada masa yang sama. Apabila satu selesai, yang seterusnya bermula.",
+ "Workers per task": "Pekerja setiap tugas",
+ "{t} tasks × {w} workers": "{t} tugas × {w} pekerja",
+ "ERP connections each task uses. Tasks × workers can be at most 10: the ERP allows 26 in total, shared with staff.": "Sambungan ERP yang digunakan setiap tugas. Tugas × pekerja paling banyak 10: ERP membenarkan 26 kesemuanya, dikongsi dengan kakitangan.",
  "Save every": "Simpan setiap",
  "Records per saved chunk. If a run stops, it resumes from the last saved chunk.": "Rekod bagi setiap bahagian yang disimpan. Jika proses berhenti, ia disambung dari bahagian terakhir yang disimpan.",
  "records": "rekod",
@@ -627,8 +636,12 @@ const I18N={
  "Source folder": "源文件夹",
  "Top-level erp_raw files only. The firebird, backup and staging folders are skipped.": "仅限顶层 erp_raw 文件。firebird、backup 和 staging 文件夹会被跳过。",
  "Speed and limits": "速度与限制",
- "ERP connections": "ERP 连接数",
- "How many requests run at once, 1 to 10. The ERP allows 26 in total, shared with staff. Higher is faster but can lock staff out.": "同时运行的请求数，1 到 10。ERP 总共允许 26 个，与员工共用。越高越快，但可能让员工无法使用。",
+ "Tasks": "任务数",
+ "tables at once": "个数据表同时进行",
+ "How many tables are pulled at the same time. When one finishes, the next one starts.": "同时拉取的数据表数量。一个完成后，开始下一个。",
+ "Workers per task": "每个任务的连接数",
+ "{t} tasks × {w} workers": "{t} 个任务 × {w} 个连接",
+ "ERP connections each task uses. Tasks × workers can be at most 10: the ERP allows 26 in total, shared with staff.": "每个任务使用的 ERP 连接数。任务数 × 连接数最多为 10：ERP 总共允许 26 个，与员工共用。",
  "Save every": "每隔保存",
  "Records per saved chunk. If a run stops, it resumes from the last saved chunk.": "每个保存块的记录数。任务中断后会从最后保存的块继续。",
  "records": "条记录",
@@ -740,6 +753,18 @@ $('#theme').onclick=()=>{
   localStorage.theme=t; paintTheme();
 };
 paintTheme();
+
+/* ---------- number fields ---------- */
+// the browser's own up/down arrows are a few pixels tall: full-size buttons instead. Keyboard users keep the arrow keys.
+for(const i of f.querySelectorAll('input[type=number]')){
+  const box=document.createElement('span'); box.className='num'; i.replaceWith(box); box.append(i); // input first: the label stays its label
+  for(const [sign,move] of [['−','stepDown'],['+','stepUp']]){
+    const b=Object.assign(document.createElement('button'),{type:'button',className:'btn',textContent:sign,tabIndex:-1});
+    b.setAttribute('aria-hidden','true');
+    b.onclick=()=>{i[move]();i.dispatchEvent(new Event('change',{bubbles:true}))}; // stepUp/Down keep min and max
+    box.append(b);
+  }
+}
 
 /* ---------- load ---------- */
 fetch('/api/config').then(r=>r.json()).then(({settings,dbx,modules,today})=>{
@@ -853,7 +878,7 @@ $('#calToday').onclick=()=>{setDate(cal.which,addDays(0));closeCal()};
 $('#calClear').onclick=()=>{setDate(cal.which,'');closeCal()};
 document.addEventListener('mousedown',e=>{if(!$('#cal').hidden&&!e.target.closest('.dates'))closeCal()});
 $('.dates').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cal').hidden){closeCal();$('#'+cal.which+'Btn').focus()}});
-f.addEventListener('change',e=>{if(e.target.name==='mode')summary();if(e.target.name==='push_databricks'){e.target.checked?f.dataset.push='1':delete f.dataset.push;summary()}});
+f.addEventListener('change',e=>{if(['mode','tasks','max_workers'].includes(e.target.name))summary();if(e.target.name==='push_databricks'){e.target.checked?f.dataset.push='1':delete f.dataset.push;summary()}});
 
 const job=()=>f.elements.job.value;
 f.addEventListener('change',e=>{if(e.target.name==='job'){f.dataset.job=job();showErr('');$('#no').click();summary()}});
@@ -867,7 +892,7 @@ function summary(){
   $('#phint').textContent=from?'':T('No start date: the full history is copied.');
   const per=!from?T('full history'):from===to?from:T('{a} to {b}',{a:from,b:to});
   $('#sum').innerHTML=b.mode==='check'?`<b>${T('Check')}</b>: ${T('tests ERP and Azure access, writes one tiny test file.')}`
-    :`<b>${T('Sync')}</b> ${T(n===1?'{n} table':'{n} tables',{n})} · ${per}${b.push_databricks?' · '+T('then push to Databricks'):''}`;
+    :`<b>${T('Sync')}</b> ${T(n===1?'{n} table':'{n} tables',{n})} · ${per}${b.tasks>1?' · '+T('{t} tasks × {w} workers',{t:+b.tasks,w:+b.max_workers}):''}${b.push_databricks?' · '+T('then push to Databricks'):''}`;
   $('#run span').textContent=T(b.mode==='check'?'Run check':'Run sync');
 }
 
@@ -918,7 +943,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#qm').
 
 /* ---------- output ---------- */
 function line(t){
-  const s=esc(t);
+  const s=esc(t); t=t.replace(/^\[\w+\] /,''); // parallel tasks start each line with [table]
   if(/^(FAILED|STOPPED|Did not finish)|NOT ALLOWED|BLOCKED/.test(t))return`<span class="l-bad">${s}</span>`;
   if(/WARNING/.test(t))return`<span class="l-warn">${s}</span>`;
   if(/^->/.test(t))return`<span class="l-step">${s}</span>`;

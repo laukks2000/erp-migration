@@ -10,7 +10,7 @@ is Ninamaju. See [docs/architecture.md](docs/architecture.md) for what exists an
 |---|---|
 | `engine/` | The sync engine, the same code for every customer, and its local web form (`app.py`) |
 | `engine/tests/` | Offline tests |
-| `control-center/` | The customer control center web app (placeholder) |
+| `control-center/` | The hosted multi-customer web portal (airpc.my). Not connected to the engine yet. See its [README](control-center/README.md) |
 | `customers/<name>/` | `customer.json`: everything specific to one customer. No secrets |
 | `docs/` | Design notes |
 
@@ -76,12 +76,18 @@ It runs steps 1 and 3 with a form instead of editing `SETTINGS`, always for the 
 Mac only and has no login. The language picker (top right) switches between English, Bahasa Melayu and 中文; the job log
 lines stay in English.
 
+Under Advanced, **Tasks** is how many tables are pulled at the same time and **Workers per task** is how many ERP
+connections each of them uses (tasks × workers is at most 10). With more than one task, each table runs as its own
+`erp_sync` process, the next table starts when one finishes, and Databricks is pushed once at the end. Stop, or an ERP
+that reports it is full, ends every task and skips that push. Each task holds its table in memory.
+
 ## Tests (no network needed)
 
 ```bash
 uv run python engine/tests/test_local.py
 uv run python engine/firebird_merge.py selftest
 uv run python engine/app.py selftest
+(cd control-center && node --test tests/workspace.test.cjs)   # Node 20+; more in control-center/README.md
 ```
 
 ## Locks
