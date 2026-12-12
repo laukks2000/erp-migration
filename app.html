@@ -67,6 +67,8 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:700;letter-spacing:.07em
 .status[data-s=running] i{background:var(--acc);animation:pulse 1.2s ease-in-out infinite}
 .status[data-s=ok] i{background:var(--ok)} .status[data-s=bad] i{background:var(--bad)}
 @keyframes pulse{50%{opacity:.3}}
+.lang{width:auto;height:38px;padding:0 32px 0 14px;border-radius:999px;appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;font-size:13.5px;font-weight:500;color:var(--fg);border:1px solid var(--edge);box-shadow:var(--shadow);background:var(--glass) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center}
+.lang:hover{border-color:var(--line2)}
 .icon{width:38px;height:38px;display:grid;place-items:center;padding:0;border-radius:50%;color:var(--fg);cursor:pointer;transition:transform .15s var(--ease),background .15s}
 .icon:hover{background:var(--panel)} .icon:active{transform:scale(.92)}
 .icon.quit:hover{color:var(--bad)}
@@ -236,7 +238,8 @@ pre .l-dim{color:var(--mut)}
     <h1>ERP sync</h1>
     <p class="sub">SQL Account to Azure to Databricks</p>
   </div>
-  <div class="top"><div class="status" id="status" data-s="idle" role="status"><i></i><span>Idle</span></div>
+  <div class="top"><div class="status" id="status" data-dyn data-s="idle" role="status"><i></i><span>Idle</span></div>
+    <select class="lang" id="lang" aria-label="Language"><option value="en">English</option><option value="ms">Bahasa Melayu</option><option value="zh">中文</option></select>
     <button type="button" class="icon tip-b tip-r" id="theme" aria-label="Switch to dark mode" data-tip="Switch light or dark mode"><svg><use href="#i-moon"/></svg></button>
     <button type="button" class="icon quit tip-b tip-r" id="quit" aria-label="Quit the app" data-tip="Quit the app. A run in progress is stopped first."><svg><use href="#i-power"/></svg></button></div>
 </header>
@@ -246,7 +249,7 @@ pre .l-dim{color:var(--mut)}
 <div class="modal" id="qm" hidden role="alertdialog" aria-modal="true" aria-labelledby="qt" aria-describedby="qmsg">
   <div class="sheet">
     <h3 id="qt">Quit the app?</h3>
-    <p id="qmsg"></p>
+    <p id="qmsg" data-dyn></p>
     <div class="row"><button type="button" class="btn" id="qno">Cancel</button><button type="button" class="btn danger" id="qyes" style="background:var(--bad);color:#fff">Quit</button></div>
   </div>
 </div>
@@ -256,9 +259,9 @@ pre .l-dim{color:var(--mut)}
 
   <div class="modal" id="confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="ct" aria-describedby="ask">
     <div class="sheet">
-      <h3 id="ct">Start this run?</h3>
-      <p id="ask"></p>
-      <div class="row"><button type="button" class="btn" id="no">Cancel</button><button type="button" class="btn primary" id="yes">Start</button></div>
+      <h3 id="ct" data-dyn>Start this run?</h3>
+      <p id="ask" data-dyn></p>
+      <div class="row"><button type="button" class="btn" id="no">Cancel</button><button type="button" class="btn primary" id="yes" data-dyn>Start</button></div>
     </div>
   </div>
 
@@ -282,7 +285,7 @@ pre .l-dim{color:var(--mut)}
     <h2>Tables <i class="i" tabindex="0" data-tip="Pick the tables to use. Master data are lists such as customers. Documents are invoices, orders and so on. Line items follow their table.">?</i></h2>
     <div class="combo" id="combo">
       <button type="button" class="trigger" id="trig" aria-haspopup="listbox" aria-expanded="false" aria-controls="pop">
-        <span class="val" id="val"></span>
+        <span class="val" id="val" data-dyn></span>
         <svg><use href="#i-chev"/></svg>
       </button>
       <div class="pop" id="pop" hidden>
@@ -291,8 +294,8 @@ pre .l-dim{color:var(--mut)}
           <button type="button" class="link" id="all">Select all</button>
           <button type="button" class="link" id="none">Clear</button>
         </div>
-        <div class="list" id="list" role="group" aria-label="Tables"></div>
-        <div class="pop-foot" id="foot"></div>
+        <div class="list" id="list" data-dyn role="group" aria-label="Tables"></div>
+        <div class="pop-foot" id="foot" data-dyn></div>
       </div>
     </div>
   </section>
@@ -302,18 +305,18 @@ pre .l-dim{color:var(--mut)}
     <div class="dates">
       <div class="field"><span class="lab" id="fromL">From</span>
         <input type="hidden" name="date_from" id="from">
-        <button type="button" class="trigger" id="fromBtn" data-w="from" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="fromL fromBtn"><svg><use href="#i-cal"/></svg><span class="val"></span></button></div>
+        <button type="button" class="trigger" id="fromBtn" data-dyn data-w="from" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="fromL fromBtn"><svg><use href="#i-cal"/></svg><span class="val"></span></button></div>
       <div class="field"><span class="lab" id="toL">To</span>
         <input type="hidden" name="date_to" id="to">
-        <button type="button" class="trigger" id="toBtn" data-w="to" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="toL toBtn"><svg><use href="#i-cal"/></svg><span class="val"></span></button></div>
+        <button type="button" class="trigger" id="toBtn" data-dyn data-w="to" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="toL toBtn"><svg><use href="#i-cal"/></svg><span class="val"></span></button></div>
       <div class="cal" id="cal" hidden role="dialog" aria-label="Choose a date">
         <div class="cal-head">
           <button type="button" class="cal-nav prev" id="prev" aria-label="Previous month"><svg><use href="#i-right"/></svg></button>
-          <b id="calTitle" aria-live="polite"></b>
+          <b id="calTitle" data-dyn aria-live="polite"></b>
           <button type="button" class="cal-nav" id="next" aria-label="Next month"><svg><use href="#i-right"/></svg></button>
         </div>
         <div class="cal-dow" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
-        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-grid" id="calGrid" data-dyn></div>
         <div class="cal-foot"><button type="button" class="link" id="calToday">Today</button><button type="button" class="link" id="calClear">Clear</button></div>
       </div>
     </div>
@@ -323,7 +326,7 @@ pre .l-dim{color:var(--mut)}
       <button type="button" class="pill" data-p="month" data-tip="From the 1st of this month until today">This month</button>
       <button type="button" class="pill" data-p="full" data-tip="No dates. Copies everything. This can take hours.">Full history</button>
     </div>
-    <span class="hint" id="phint"></span>
+    <span class="hint" id="phint" data-dyn></span>
     <label class="check"><input type="checkbox" name="full_refresh"><span>Re-fetch everything in the period<span class="hint">Even records that have not changed. Slower.</span></span></label>
   </section>
 
@@ -352,7 +355,7 @@ pre .l-dim{color:var(--mut)}
           <label class="field"><span class="lab">Save every<i class="i" tabindex="0" data-tip="Records per saved chunk. If a run stops, it resumes from the last saved chunk.">?</i></span><input type="number" name="chunk_size" min="1"><span class="hint">records</span></label>
           <label class="field"><span class="lab">Pause per request<i class="i" tabindex="0" data-tip="Seconds to wait before each ERP request. A longer pause is gentler on the ERP.">?</i></span><input type="number" name="pause_seconds" min="0"><span class="hint">seconds</span></label>
           <label class="field"><span class="lab">Wait on limit<i class="i" tabindex="0" data-tip="If the ERP says its connection limit is reached: 0 stops at once. A number waits that many minutes, then tries again, up to 3 times.">?</i></span><input type="number" name="limit_wait_minutes" min="0"><span class="hint">minutes, 0 = stop</span></label>
-          <label class="field"><span class="lab">Re-check recent lines<i class="i" tabindex="0" data-tip="Also re-read the line items of documents dated in the last N days. Catches edits to lines only. Costs one ERP call per document.">?</i></span><input type="number" name="recheck_days" min="0"><span class="hint">days</span></label>
+          <label class="field"><span class="lab">Re-check recent lines<i class="i" tabindex="0" data-tip="Also re-read the line items of documents dated in the last N days. Catches edits to lines only. Widens the period to start N days ago. Costs one ERP call per document.">?</i></span><input type="number" name="recheck_days" min="0"><span class="hint">days</span></label>
           <label class="field"><span class="lab">Delete guard<i class="i" tabindex="0" data-tip="Records missing from the ERP are deleted from Azure only if the ERP returned at least this percent of what is stored. Protects against a bad or empty answer.">?</i></span><input type="number" name="delete_guard_pct" min="1" max="100"><span class="hint">% the ERP must return</span></label>
         </div>
         <label class="field" style="margin-top:14px"><span class="lab">History starts<i class="i" tabindex="0" data-tip="First date for a full-history copy. Use auto to find it from the oldest record.">?</i></span><input name="history_start"><span class="hint">YYYY-MM-DD or auto</span></label>
@@ -374,12 +377,12 @@ pre .l-dim{color:var(--mut)}
   </section>
 
   <div class="actions" id="actions">
-    <p class="summary" id="sum"></p>
+    <p class="summary" id="sum" data-dyn></p>
     <div class="row" id="bar">
-      <button type="submit" class="btn primary wide" id="run" data-tip="Start. You will be asked to confirm."><svg><use href="#i-play"/></svg><span>Run</span></button>
+      <button type="submit" class="btn primary wide" id="run" data-dyn data-tip="Start. You will be asked to confirm."><svg><use href="#i-play"/></svg><span>Run</span></button>
       <button type="button" class="btn danger" id="stop" disabled data-tip="Stop this run. The app stays open."><svg><use href="#i-stop"/></svg>Stop</button>
     </div>
-    <p class="err" id="err" role="alert"></p>
+    <p class="err" id="err" data-dyn role="alert"></p>
   </div>
 </form>
 
@@ -387,7 +390,7 @@ pre .l-dim{color:var(--mut)}
   <div class="logbox">
     <div class="loghead"><h2>Output</h2></div>
     <div class="blank" id="blank"><b>Nothing running</b><span>Pick tables, then run.<br>Progress shows here as it happens.</span></div>
-    <pre id="log" aria-live="polite" hidden></pre>
+    <pre id="log" data-dyn aria-live="polite" hidden></pre>
   </div>
 </div>
 </main>
@@ -396,14 +399,340 @@ pre .l-dim{color:var(--mut)}
 const $=s=>document.querySelector(s), f=$('#f');
 const sel=new Set(); let kinds={}, order=[], pos=0, timer, wasRunning=false;
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
-const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+let TODAY=''; // the server's today (UTC+8, as erp_sync.py counts it); the browser's clock until it answers
+const addDays=n=>{const d=TODAY?new Date(TODAY+'T00:00'):new Date();d.setDate(d.getDate()+n);return iso(d)};
+/* ---------- language ---------- */
+const I18N={
+ ms:{
+ "SQL Account to Azure to Databricks": "SQL Account ke Azure ke Databricks",
+ "Language": "Bahasa",
+ "Switch light or dark mode": "Tukar mod cerah atau gelap",
+ "Quit the app. A run in progress is stopped first.": "Keluar dari aplikasi. Proses yang sedang berjalan dihentikan dahulu.",
+ "Quit the app": "Keluar dari aplikasi",
+ "App closed": "Aplikasi ditutup",
+ "The sync app has stopped. You can close this tab.": "Aplikasi sync telah berhenti. Anda boleh menutup tab ini.",
+ "Quit the app?": "Keluar dari aplikasi?",
+ "Cancel": "Batal",
+ "Quit": "Keluar",
+ "Task": "Tugas",
+ "Read records from SQL Account and save them as files in Azure.": "Baca rekod daripada SQL Account dan simpan sebagai fail di Azure.",
+ "Merge the files already in Azure into the Databricks tables.": "Gabungkan fail yang sudah ada di Azure ke dalam jadual Databricks.",
+ "ERP to Azure": "ERP ke Azure",
+ "Pull from SQL Account": "Tarik daripada SQL Account",
+ "Azure to Databricks": "Azure ke Databricks",
+ "Push tables": "Hantar jadual",
+ "Mode": "Mod",
+ "Safe test. Checks the ERP and Azure sign-in and writes one tiny test file.": "Ujian selamat. Menyemak log masuk ERP dan Azure serta menulis satu fail ujian kecil.",
+ "Copy the chosen tables to Azure. This writes files.": "Salin jadual yang dipilih ke Azure. Ini menulis fail.",
+ "Check": "Semak",
+ "Test access only": "Uji akses sahaja",
+ "Sync": "Segerak",
+ "Copy data": "Salin data",
+ "Tables": "Jadual",
+ "Pick the tables to use. Master data are lists such as customers. Documents are invoices, orders and so on. Line items follow their table.": "Pilih jadual yang hendak digunakan. Data induk ialah senarai seperti pelanggan. Dokumen ialah invois, pesanan dan sebagainya. Item baris mengikut jadual induknya.",
+ "Search tables": "Cari jadual",
+ "Select all": "Pilih semua",
+ "Clear": "Kosongkan",
+ "Period": "Tempoh",
+ "Only records dated in this period are read, changed or deleted. Leave From empty for the full history.": "Hanya rekod bertarikh dalam tempoh ini dibaca, diubah atau dipadam. Biarkan Dari kosong untuk seluruh sejarah.",
+ "From": "Dari",
+ "To": "Hingga",
+ "Choose a date": "Pilih tarikh",
+ "Previous month": "Bulan sebelumnya",
+ "Next month": "Bulan seterusnya",
+ "Today": "Hari ini",
+ "Mo": "Is",
+ "Tu": "Se",
+ "We": "Ra",
+ "Th": "Kh",
+ "Fr": "Ju",
+ "Sa": "Sa",
+ "Su": "Ah",
+ "Quick periods": "Tempoh pantas",
+ "Yesterday": "Semalam",
+ "Set both dates to yesterday": "Tetapkan kedua-dua tarikh kepada semalam",
+ "Last 7 days": "7 hari lepas",
+ "The last 7 days, including today": "7 hari lepas, termasuk hari ini",
+ "This month": "Bulan ini",
+ "From the 1st of this month until today": "Dari 1hb bulan ini hingga hari ini",
+ "Full history": "Seluruh sejarah",
+ "No dates. Copies everything. This can take hours.": "Tanpa tarikh. Menyalin segalanya. Ini boleh mengambil masa beberapa jam.",
+ "Re-fetch everything in the period": "Ambil semula semua dalam tempoh",
+ "Even records that have not changed. Slower.": "Termasuk rekod yang tidak berubah. Lebih perlahan.",
+ "Advanced": "Lanjutan",
+ "for admins": "untuk pentadbir",
+ "After saving to Azure": "Selepas disimpan ke Azure",
+ "Off: files are saved to Azure only; load Databricks later with the other task. On: when the Azure files are saved, the same tables are merged into Databricks.": "Mati: fail hanya disimpan ke Azure; muatkan Databricks kemudian dengan tugas yang satu lagi. Hidup: apabila fail Azure disimpan, jadual yang sama digabungkan ke dalam Databricks.",
+ "Also push to Databricks": "Hantar juga ke Databricks",
+ "Runs after the Azure files are saved. Tables that failed are skipped.": "Berjalan selepas fail Azure disimpan. Jadual yang gagal dilangkau.",
+ "Databricks": "Databricks",
+ "Catalog": "Katalog",
+ "The Unity Catalog that holds the tables.": "Unity Catalog yang menyimpan jadual.",
+ "Schema": "Skema",
+ "The schema inside the catalog. Tables are merged here.": "Skema di dalam katalog. Jadual digabungkan di sini.",
+ "Workspace host": "Hos ruang kerja",
+ "Your Databricks address, like adb-123.8.azuredatabricks.net. Only this host receives your token.": "Alamat Databricks anda, seperti adb-123.8.azuredatabricks.net. Hanya hos ini menerima token anda.",
+ "Source folder": "Folder sumber",
+ "Top-level erp_raw files only. The firebird, backup and staging folders are skipped.": "Hanya fail erp_raw peringkat atas. Folder firebird, backup dan staging dilangkau.",
+ "Speed and limits": "Kelajuan dan had",
+ "ERP connections": "Sambungan ERP",
+ "How many requests run at once, 1 to 10. The ERP allows 26 in total, shared with staff. Higher is faster but can lock staff out.": "Berapa banyak permintaan berjalan serentak, 1 hingga 10. ERP membenarkan 26 kesemuanya, dikongsi dengan kakitangan. Lebih tinggi lebih pantas tetapi boleh menyekat kakitangan.",
+ "Save every": "Simpan setiap",
+ "Records per saved chunk. If a run stops, it resumes from the last saved chunk.": "Rekod bagi setiap bahagian yang disimpan. Jika proses berhenti, ia disambung dari bahagian terakhir yang disimpan.",
+ "records": "rekod",
+ "Pause per request": "Jeda setiap permintaan",
+ "Seconds to wait before each ERP request. A longer pause is gentler on the ERP.": "Saat menunggu sebelum setiap permintaan ERP. Jeda lebih panjang lebih lembut kepada ERP.",
+ "seconds": "saat",
+ "Wait on limit": "Tunggu apabila had dicapai",
+ "If the ERP says its connection limit is reached: 0 stops at once. A number waits that many minutes, then tries again, up to 3 times.": "Jika ERP menyatakan had sambungan dicapai: 0 berhenti serta-merta. Nombor lain menunggu seberapa minit itu, kemudian cuba lagi, sehingga 3 kali.",
+ "minutes, 0 = stop": "minit, 0 = berhenti",
+ "Re-check recent lines": "Semak semula baris terkini",
+ "Also re-read the line items of documents dated in the last N days. Catches edits to lines only. Widens the period to start N days ago. Costs one ERP call per document.": "Baca semula juga item baris dokumen bertarikh dalam N hari lepas. Menangkap suntingan pada baris sahaja. Melebarkan tempoh bermula N hari lalu. Satu panggilan ERP bagi setiap dokumen.",
+ "days": "hari",
+ "Delete guard": "Pengawal padam",
+ "Records missing from the ERP are deleted from Azure only if the ERP returned at least this percent of what is stored. Protects against a bad or empty answer.": "Rekod yang tiada dalam ERP dipadam daripada Azure hanya jika ERP memulangkan sekurang-kurangnya peratusan ini daripada yang disimpan. Melindungi daripada jawapan yang salah atau kosong.",
+ "% the ERP must return": "% yang mesti dipulangkan ERP",
+ "History starts": "Sejarah bermula",
+ "First date for a full-history copy. Use auto to find it from the oldest record.": "Tarikh pertama untuk salinan seluruh sejarah. Guna auto untuk mencarinya daripada rekod tertua.",
+ "YYYY-MM-DD or auto": "TTTT-BB-HH atau auto",
+ "Azure storage": "Storan Azure",
+ "Account": "Akaun",
+ "Container": "Kontena",
+ "Folder": "Folder",
+ "ERP API": "API ERP",
+ "Keychain service": "Perkhidmatan Keychain",
+ "Where your ERP keys are stored in the macOS Keychain.": "Tempat kunci ERP anda disimpan dalam Keychain macOS.",
+ "Host": "Hos",
+ "Region": "Wilayah",
+ "Service": "Perkhidmatan",
+ "Start. You will be asked to confirm.": "Mula. Anda akan diminta mengesahkan.",
+ "Stop this run. The app stays open.": "Hentikan proses ini. Aplikasi kekal terbuka.",
+ "Stop": "Henti",
+ "Output": "Output",
+ "Nothing running": "Tiada proses berjalan",
+ "Pick tables, then run.": "Pilih jadual, kemudian jalankan.",
+ "Progress shows here as it happens.": "Kemajuan dipaparkan di sini semasa ia berlaku.",
+ "Idle": "Sedia",
+ "Running": "Berjalan",
+ "Stopping": "Menghentikan",
+ "Finished": "Selesai",
+ "Finished with errors": "Selesai dengan ralat",
+ "Stopped": "Dihentikan",
+ "Master data": "Data induk",
+ "Documents": "Dokumen",
+ "No table matches": "Tiada jadual sepadan",
+ "{n} of {total} selected": "{n} daripada {total} dipilih",
+ "Select tables": "Pilih jadual",
+ "All tables": "Semua jadual",
+ "Same as From": "Sama seperti Dari",
+ "Switch to light mode": "Tukar ke mod cerah",
+ "Switch to dark mode": "Tukar ke mod gelap",
+ "Load": "Muat",
+ "Run load": "Jalankan muatan",
+ "Run check": "Jalankan semakan",
+ "Run sync": "Jalankan sync",
+ "Run": "Jalankan",
+ "all tables (with their line tables) into {dest}": "semua jadual (beserta jadual barisnya) ke dalam {dest}",
+ "{n} table (with its line tables) into {dest}": "{n} jadual (beserta jadual barisnya) ke dalam {dest}",
+ "{n} tables (with their line tables) into {dest}": "{n} jadual (beserta jadual barisnya) ke dalam {dest}",
+ "tests ERP and Azure access, writes one tiny test file.": "menguji akses ERP dan Azure, menulis satu fail ujian kecil.",
+ "{n} table": "{n} jadual",
+ "{n} tables": "{n} jadual",
+ "full history": "seluruh sejarah",
+ "{a} to {b}": "{a} hingga {b}",
+ "then push to Databricks": "kemudian hantar ke Databricks",
+ "No start date: the full history is copied.": "Tiada tarikh mula: seluruh sejarah disalin.",
+ "Pick at least one table.": "Pilih sekurang-kurangnya satu jadual.",
+ "Adds missing rows, updates newer ones and deletes rows that left the file (only if the file has at least 90% of the rows now in the table).": "Menambah baris yang tiada, mengemas kini yang lebih baharu dan memadam baris yang sudah tiada dalam fail (hanya jika fail masih mempunyai sekurang-kurangnya 90% baris dalam jadual sekarang).",
+ "This writes to Azure, then merges the same tables into Databricks (adds, updates and deletes rows).": "Ini menulis ke Azure, kemudian menggabungkan jadual yang sama ke dalam Databricks (menambah, mengemas kini dan memadam baris).",
+ "This writes to Azure.": "Ini menulis ke Azure.",
+ "Start this load?": "Mulakan muatan ini?",
+ "Start this sync?": "Mulakan sync ini?",
+ "Start load": "Mulakan muatan",
+ "Start sync": "Mulakan sync",
+ "Start this run?": "Mulakan proses ini?",
+ "Start": "Mula",
+ "The app closes. Start it again with: uv run python app.py": "Aplikasi akan ditutup. Mulakan semula dengan: uv run python app.py",
+ "A run is in progress. It is stopped first, then the app closes.": "Satu proses sedang berjalan. Ia dihentikan dahulu, kemudian aplikasi ditutup."
+},
+ zh:{
+ "SQL Account to Azure to Databricks": "从 SQL Account 到 Azure 再到 Databricks",
+ "Language": "语言",
+ "Switch light or dark mode": "切换浅色或深色模式",
+ "Quit the app. A run in progress is stopped first.": "退出应用。正在运行的任务会先被停止。",
+ "Quit the app": "退出应用",
+ "App closed": "应用已关闭",
+ "The sync app has stopped. You can close this tab.": "同步应用已停止。您可以关闭此标签页。",
+ "Quit the app?": "退出应用？",
+ "Cancel": "取消",
+ "Quit": "退出",
+ "Task": "任务",
+ "Read records from SQL Account and save them as files in Azure.": "从 SQL Account 读取记录并保存为 Azure 中的文件。",
+ "Merge the files already in Azure into the Databricks tables.": "将 Azure 中已有的文件合并到 Databricks 表中。",
+ "ERP to Azure": "ERP 到 Azure",
+ "Pull from SQL Account": "从 SQL Account 拉取",
+ "Azure to Databricks": "Azure 到 Databricks",
+ "Push tables": "推送数据表",
+ "Mode": "模式",
+ "Safe test. Checks the ERP and Azure sign-in and writes one tiny test file.": "安全测试。检查 ERP 和 Azure 登录，并写入一个很小的测试文件。",
+ "Copy the chosen tables to Azure. This writes files.": "将所选数据表复制到 Azure。这会写入文件。",
+ "Check": "检查",
+ "Test access only": "仅测试访问",
+ "Sync": "同步",
+ "Copy data": "复制数据",
+ "Tables": "数据表",
+ "Pick the tables to use. Master data are lists such as customers. Documents are invoices, orders and so on. Line items follow their table.": "选择要使用的数据表。主数据是客户等清单。单据是发票、订单等。明细行跟随其所属数据表。",
+ "Search tables": "搜索数据表",
+ "Select all": "全选",
+ "Clear": "清除",
+ "Period": "期间",
+ "Only records dated in this period are read, changed or deleted. Leave From empty for the full history.": "只读取、修改或删除日期在此期间内的记录。将“开始”留空表示全部历史。",
+ "From": "开始",
+ "To": "结束",
+ "Choose a date": "选择日期",
+ "Previous month": "上个月",
+ "Next month": "下个月",
+ "Today": "今天",
+ "Mo": "一",
+ "Tu": "二",
+ "We": "三",
+ "Th": "四",
+ "Fr": "五",
+ "Sa": "六",
+ "Su": "日",
+ "Quick periods": "快捷期间",
+ "Yesterday": "昨天",
+ "Set both dates to yesterday": "将两个日期都设为昨天",
+ "Last 7 days": "最近 7 天",
+ "The last 7 days, including today": "最近 7 天，含今天",
+ "This month": "本月",
+ "From the 1st of this month until today": "从本月 1 日到今天",
+ "Full history": "全部历史",
+ "No dates. Copies everything. This can take hours.": "不限日期，复制全部数据。可能需要数小时。",
+ "Re-fetch everything in the period": "重新获取期间内的全部记录",
+ "Even records that have not changed. Slower.": "包括未变化的记录。速度较慢。",
+ "Advanced": "高级",
+ "for admins": "管理员用",
+ "After saving to Azure": "保存到 Azure 之后",
+ "Off: files are saved to Azure only; load Databricks later with the other task. On: when the Azure files are saved, the same tables are merged into Databricks.": "关闭：只保存文件到 Azure，之后用另一个任务加载 Databricks。开启：Azure 文件保存后，同一批数据表会合并到 Databricks。",
+ "Also push to Databricks": "同时推送到 Databricks",
+ "Runs after the Azure files are saved. Tables that failed are skipped.": "在 Azure 文件保存后运行。失败的数据表会被跳过。",
+ "Databricks": "Databricks",
+ "Catalog": "目录",
+ "The Unity Catalog that holds the tables.": "保存这些数据表的 Unity Catalog。",
+ "Schema": "模式",
+ "The schema inside the catalog. Tables are merged here.": "目录内的模式。数据表合并到这里。",
+ "Workspace host": "工作区主机",
+ "Your Databricks address, like adb-123.8.azuredatabricks.net. Only this host receives your token.": "您的 Databricks 地址，例如 adb-123.8.azuredatabricks.net。只有该主机会收到您的令牌。",
+ "Source folder": "源文件夹",
+ "Top-level erp_raw files only. The firebird, backup and staging folders are skipped.": "仅限顶层 erp_raw 文件。firebird、backup 和 staging 文件夹会被跳过。",
+ "Speed and limits": "速度与限制",
+ "ERP connections": "ERP 连接数",
+ "How many requests run at once, 1 to 10. The ERP allows 26 in total, shared with staff. Higher is faster but can lock staff out.": "同时运行的请求数，1 到 10。ERP 总共允许 26 个，与员工共用。越高越快，但可能让员工无法使用。",
+ "Save every": "每隔保存",
+ "Records per saved chunk. If a run stops, it resumes from the last saved chunk.": "每个保存块的记录数。任务中断后会从最后保存的块继续。",
+ "records": "条记录",
+ "Pause per request": "每次请求间隔",
+ "Seconds to wait before each ERP request. A longer pause is gentler on the ERP.": "每次 ERP 请求前等待的秒数。间隔越长，对 ERP 越温和。",
+ "seconds": "秒",
+ "Wait on limit": "达到上限时等待",
+ "If the ERP says its connection limit is reached: 0 stops at once. A number waits that many minutes, then tries again, up to 3 times.": "若 ERP 提示已达连接上限：0 表示立即停止。填数字则等待相应分钟后重试，最多 3 次。",
+ "minutes, 0 = stop": "分钟，0 = 停止",
+ "Re-check recent lines": "重新检查近期明细行",
+ "Also re-read the line items of documents dated in the last N days. Catches edits to lines only. Widens the period to start N days ago. Costs one ERP call per document.": "同时重新读取最近 N 天内单据的明细行。仅用于发现明细行的修改。会将期间扩展为从 N 天前开始。每张单据需要一次 ERP 调用。",
+ "days": "天",
+ "Delete guard": "删除保护",
+ "Records missing from the ERP are deleted from Azure only if the ERP returned at least this percent of what is stored. Protects against a bad or empty answer.": "只有当 ERP 返回的记录数达到已存储数量的这个百分比时，才会从 Azure 删除 ERP 中不存在的记录。可防止错误或空的响应。",
+ "% the ERP must return": "ERP 须返回的百分比 %",
+ "History starts": "历史起点",
+ "First date for a full-history copy. Use auto to find it from the oldest record.": "全部历史复制的起始日期。填 auto 则按最早记录自动确定。",
+ "YYYY-MM-DD or auto": "年-月-日 或 auto",
+ "Azure storage": "Azure 存储",
+ "Account": "账户",
+ "Container": "容器",
+ "Folder": "文件夹",
+ "ERP API": "ERP API",
+ "Keychain service": "钥匙串服务",
+ "Where your ERP keys are stored in the macOS Keychain.": "您的 ERP 密钥在 macOS 钥匙串中的存放名称。",
+ "Host": "主机",
+ "Region": "区域",
+ "Service": "服务",
+ "Start. You will be asked to confirm.": "开始。会先请您确认。",
+ "Stop this run. The app stays open.": "停止本次任务。应用保持打开。",
+ "Stop": "停止",
+ "Output": "输出",
+ "Nothing running": "没有正在运行的任务",
+ "Pick tables, then run.": "选择数据表，然后运行。",
+ "Progress shows here as it happens.": "进度会在这里实时显示。",
+ "Idle": "空闲",
+ "Running": "运行中",
+ "Stopping": "正在停止",
+ "Finished": "已完成",
+ "Finished with errors": "完成但有错误",
+ "Stopped": "已停止",
+ "Master data": "主数据",
+ "Documents": "单据",
+ "No table matches": "没有匹配的数据表",
+ "{n} of {total} selected": "已选 {n} / {total}",
+ "Select tables": "选择数据表",
+ "All tables": "全部数据表",
+ "Same as From": "与开始相同",
+ "Switch to light mode": "切换到浅色模式",
+ "Switch to dark mode": "切换到深色模式",
+ "Load": "加载",
+ "Run load": "运行加载",
+ "Run check": "运行检查",
+ "Run sync": "运行同步",
+ "Run": "运行",
+ "all tables (with their line tables) into {dest}": "全部数据表（含明细表）到 {dest}",
+ "{n} table (with its line tables) into {dest}": "{n} 个数据表（含明细表）到 {dest}",
+ "{n} tables (with their line tables) into {dest}": "{n} 个数据表（含明细表）到 {dest}",
+ "tests ERP and Azure access, writes one tiny test file.": "测试 ERP 和 Azure 访问，写入一个很小的测试文件。",
+ "{n} table": "{n} 个数据表",
+ "{n} tables": "{n} 个数据表",
+ "full history": "全部历史",
+ "{a} to {b}": "{a} 至 {b}",
+ "then push to Databricks": "然后推送到 Databricks",
+ "No start date: the full history is copied.": "未设开始日期：将复制全部历史。",
+ "Pick at least one table.": "请至少选择一个数据表。",
+ "Adds missing rows, updates newer ones and deletes rows that left the file (only if the file has at least 90% of the rows now in the table).": "新增缺少的行、更新较新的行，并删除已不在文件中的行（仅当文件仍包含数据表现有行数的至少 90% 时）。",
+ "This writes to Azure, then merges the same tables into Databricks (adds, updates and deletes rows).": "这会写入 Azure，然后将相同的数据表合并到 Databricks（新增、更新和删除行）。",
+ "This writes to Azure.": "这会写入 Azure。",
+ "Start this load?": "开始此次加载？",
+ "Start this sync?": "开始此次同步？",
+ "Start load": "开始加载",
+ "Start sync": "开始同步",
+ "Start this run?": "开始此次任务？",
+ "Start": "开始",
+ "The app closes. Start it again with: uv run python app.py": "应用将关闭。重新启动请运行：uv run python app.py",
+ "A run is in progress. It is stopped first, then the app closes.": "有任务正在运行。会先停止它，然后关闭应用。"
+}
+};
+let lang=localStorage.lang||'en'; if(!['en','ms','zh'].includes(lang))lang='en'; // English unless the user chose otherwise
+const LOC={en:'en-GB',ms:'ms-MY',zh:'zh-CN'};
+const T=(s,v={})=>((I18N[lang]||{})[s]||s).replace(/\{(\w+)\}/g,(_,k)=>v[k]??'');
+let lastStatus=['idle','Idle'];
+function applyLang(){ // static text of the page: the English in the HTML is the dictionary key
+  document.documentElement.lang={en:'en',ms:'ms',zh:'zh-CN'}[lang]; $('#lang').value=lang;
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  for(let n;n=w.nextNode();){
+    if(n.parentElement.closest('script,style,select,[data-dyn]'))continue;
+    const o=n._o??=n.nodeValue, k=o.trim(); if(k)n.nodeValue=o.replace(k,()=>T(k));
+  }
+  for(const e of document.querySelectorAll('[data-tip],[placeholder],[aria-label]'))
+    for(const a of ['data-tip','placeholder','aria-label'])if(e.hasAttribute(a)){(e._o??={})[a]??=e.getAttribute(a);e.setAttribute(a,T(e._o[a]))}
+}
+function setLang(l){
+  lang=l; localStorage.lang=l; applyLang(); paintTheme(); setStatus(...lastStatus);
+  if(order.length){render();summary();syncDates();if(!$('#cal').hidden)drawCal()}
+}
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
 /* ---------- theme ---------- */
 function paintTheme(){
   const dark=document.documentElement.dataset.theme==='dark';
   $('#theme').innerHTML=`<svg><use href="#i-${dark?'sun':'moon'}"/></svg>`;
-  $('#theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+  $('#theme').setAttribute('aria-label',T(dark?'Switch to light mode':'Switch to dark mode'));
 }
 $('#theme').onclick=()=>{
   const t=document.documentElement.dataset.theme==='dark'?'light':'dark';
@@ -413,8 +742,8 @@ $('#theme').onclick=()=>{
 paintTheme();
 
 /* ---------- load ---------- */
-fetch('/api/config').then(r=>r.json()).then(({settings,dbx,modules})=>{
-  kinds=modules;
+fetch('/api/config').then(r=>r.json()).then(({settings,dbx,modules,today})=>{
+  TODAY=today; kinds=modules;
   order=Object.keys(modules).sort((a,b)=>(modules[a]==='document')-(modules[b]==='document')||a.localeCompare(b));
   // no table is selected at start: the user picks them
   for(const [k,v] of Object.entries({...dbx,...settings})){
@@ -436,14 +765,14 @@ function render(){
     const items=order.filter(m=>kinds[m]===kind&&m.includes(q)); if(!items.length)continue;
     shown+=items.length;
     const on=items.filter(m=>sel.has(m)).length;
-    html+=`<div class="grp"><span>${label}</span><span>${on}/${items.length}<button type="button" class="link" data-g="${kind}">${on===items.length?'Clear':'Select all'}</button></span></div>`;
+    html+=`<div class="grp"><span>${T(label)}</span><span>${on}/${items.length}<button type="button" class="link" data-g="${kind}">${T(on===items.length?'Clear':'Select all')}</button></span></div>`;
     html+=items.map(m=>`<label class="opt"><input type="checkbox" value="${m}"${sel.has(m)?' checked':''}>${esc(m)}</label>`).join('');
   }
-  $('#list').innerHTML=html||'<div class="empty">No table matches</div>';
-  $('#foot').textContent=`${sel.size} of ${order.length} selected`;
+  $('#list').innerHTML=html||`<div class="empty">${T('No table matches')}</div>`;
+  $('#foot').textContent=T('{n} of {total} selected',{n:sel.size,total:order.length});
   const names=order.filter(m=>sel.has(m));
-  $('#val').innerHTML=!names.length?'<span class="ph">Select tables</span>'
-    :names.length===order.length?'<span class="chip">All tables</span>'
+  $('#val').innerHTML=!names.length?`<span class="ph">${T('Select tables')}</span>`
+    :names.length===order.length?`<span class="chip">${T('All tables')}</span>`
     :names.slice(0,4).map(m=>`<span class="chip">${esc(m)}</span>`).join('')+(names.length>4?`<span class="chip">+${names.length-4}</span>`:'');
 }
 $('#list').onchange=e=>{e.target.checked?sel.add(e.target.value):sel.delete(e.target.value);render();summary()};
@@ -482,11 +811,11 @@ $('.presets').onclick=e=>{
 /* ---------- calendar ---------- */
 const cal={which:'from',view:new Date()};
 const parse=v=>new Date(v+'T00:00');
-const fmt=v=>v?parse(v).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const fmt=v=>v?parse(v).toLocaleDateString(LOC[lang],{day:'numeric',month:'short',year:'numeric'}):'';
 function syncDates(){
   for(const w of ['from','to']){
     const v=$('#'+w).value, s=$('#'+w+'Btn .val');
-    s.textContent=fmt(v)||(w==='from'?'Full history':'Same as From'); s.classList.toggle('ph',!v);
+    s.textContent=fmt(v)||T(w==='from'?'Full history':'Same as From'); s.classList.toggle('ph',!v);
   }
   summary();
 }
@@ -497,8 +826,8 @@ function setDate(w,v){
   syncDates();
 }
 function drawCal(){
-  const v=cal.view, y=v.getFullYear(), m=v.getMonth(), a=$('#from').value, b=$('#to').value||a, today=iso(new Date());
-  $('#calTitle').textContent=v.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  const v=cal.view, y=v.getFullYear(), m=v.getMonth(), a=$('#from').value, b=$('#to').value||a, today=addDays(0);
+  $('#calTitle').textContent=v.toLocaleDateString(LOC[lang],{month:'long',year:'numeric'});
   let g='<i></i>'.repeat((new Date(y,m,1).getDay()+6)%7);   // weeks start on Monday
   for(let d=1,n=new Date(y,m+1,0).getDate();d<=n;d++){
     const s=iso(new Date(y,m,d)), end=s===a||s===b;
@@ -520,7 +849,7 @@ for(const b of document.querySelectorAll('[data-w]'))b.onclick=()=>$('#cal').hid
 const step=n=>{cal.view.setMonth(cal.view.getMonth()+n);drawCal()};
 $('#prev').onclick=()=>step(-1); $('#next').onclick=()=>step(1);
 $('#calGrid').onclick=e=>{const d=e.target.dataset.d; if(!d)return; setDate(cal.which,d); closeCal(); $('#'+cal.which+'Btn').focus()};
-$('#calToday').onclick=()=>{setDate(cal.which,iso(new Date()));closeCal()};
+$('#calToday').onclick=()=>{setDate(cal.which,addDays(0));closeCal()};
 $('#calClear').onclick=()=>{setDate(cal.which,'');closeCal()};
 document.addEventListener('mousedown',e=>{if(!$('#cal').hidden&&!e.target.closest('.dates'))closeCal()});
 $('.dates').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cal').hidden){closeCal();$('#'+cal.which+'Btn').focus()}});
@@ -531,15 +860,15 @@ f.addEventListener('change',e=>{if(e.target.name==='job'){f.dataset.job=job();sh
 function summary(){
   const b=body(), n=sel.size, from=b.date_from, to=b.date_to||from;
   if(job()==='databricks'){
-    const all=n===order.length;
-    $('#sum').innerHTML=`<b>Load</b> ${all?'all':n} table${n===1&&!all?'':'s'} (with their line tables) into ${esc(b.catalog)}.${esc(b.schema)}`;
-    $('#run span').textContent='Run load'; return;
+    const dest=`${esc(b.catalog)}.${esc(b.schema)}`, all=n===order.length;
+    $('#sum').innerHTML=`<b>${T('Load')}</b> ${T(all?'all tables (with their line tables) into {dest}':n===1?'{n} table (with its line tables) into {dest}':'{n} tables (with their line tables) into {dest}',{n,dest})}`;
+    $('#run span').textContent=T('Run load'); return;
   }
-  $('#phint').textContent=from?'':'No start date: the full history is copied.';
-  const per=!from?'full history':from===to?from:`${from} to ${to}`;
-  $('#sum').innerHTML=b.mode==='check'?'<b>Check</b>: tests ERP and Azure access, writes one tiny test file.'
-    :`<b>Sync</b> ${n} table${n===1?'':'s'} · ${per}${b.push_databricks?' · then push to Databricks':''}`;
-  $('#run span').textContent=b.mode==='check'?'Run check':'Run sync';
+  $('#phint').textContent=from?'':T('No start date: the full history is copied.');
+  const per=!from?T('full history'):from===to?from:T('{a} to {b}',{a:from,b:to});
+  $('#sum').innerHTML=b.mode==='check'?`<b>${T('Check')}</b>: ${T('tests ERP and Azure access, writes one tiny test file.')}`
+    :`<b>${T('Sync')}</b> ${T(n===1?'{n} table':'{n} tables',{n})} · ${per}${b.push_databricks?' · '+T('then push to Databricks'):''}`;
+  $('#run span').textContent=T(b.mode==='check'?'Run check':'Run sync');
 }
 
 /* ---------- run ---------- */
@@ -558,10 +887,10 @@ f.onsubmit=ev=>{
   ev.preventDefault(); showErr('');
   const b=body();
   const dbx=b.job==='databricks';
-  if((dbx||b.mode==='sync')&&!sel.size)return showErr('Pick at least one table.');
+  if((dbx||b.mode==='sync')&&!sel.size)return showErr(T('Pick at least one table.'));
   if(dbx||b.mode==='sync'){
-    $('#ask').textContent=$('#sum').textContent+(dbx?'. Adds missing rows, updates newer ones and deletes rows that left the file (only if the file has at least 90% of the rows now in the table).':(b.push_databricks?'. This writes to Azure, then merges the same tables into Databricks (adds, updates and deletes rows).':'. This writes to Azure.'));
-    $('#yes').textContent=dbx?'Start load':'Start sync'; $('#ct').textContent=dbx?'Start this load?':'Start this sync?';
+    $('#ask').textContent=$('#sum').textContent+'. '+T(dbx?'Adds missing rows, updates newer ones and deletes rows that left the file (only if the file has at least 90% of the rows now in the table).':b.push_databricks?'This writes to Azure, then merges the same tables into Databricks (adds, updates and deletes rows).':'This writes to Azure.');
+    $('#yes').textContent=T(dbx?'Start load':'Start sync'); $('#ct').textContent=T(dbx?'Start this load?':'Start this sync?');
     $('#confirm').hidden=false; $('#yes').focus();
   }else go();
 };
@@ -575,7 +904,7 @@ async function go(){
 $('#stop').onclick=async()=>{await fetch('/api/stop',{method:'POST'});setStatus('running','Stopping');$('#stop').disabled=true};
 // quit sheet: asks first; a run in progress is stopped by the server before it closes
 $('#quit').onclick=()=>{
-  $('#qmsg').textContent=$('#stop').disabled?'The app closes. Start it again with: uv run python app.py':'A run is in progress. It is stopped first, then the app closes.';
+  $('#qmsg').textContent=T($('#stop').disabled?'The app closes. Start it again with: uv run python app.py':'A run is in progress. It is stopped first, then the app closes.');
   $('#qm').hidden=false; $('#qno').focus();
 };
 $('#qno').onclick=()=>{$('#qm').hidden=true;$('#quit').focus()};
@@ -597,7 +926,7 @@ function line(t){
   if(/^\[finished/.test(t))return`<span class="l-dim">${s}</span>`;
   return s;
 }
-function setStatus(s,txt){const e=$('#status');e.dataset.s=s;e.lastElementChild.textContent=txt}
+function setStatus(s,txt){lastStatus=[s,txt];const e=$('#status');e.dataset.s=s;e.lastElementChild.textContent=T(txt)}
 async function poll(){
   clearTimeout(timer);
   const d=await (await fetch('/api/log?from='+pos)).json(), p=$('#log');
@@ -608,7 +937,9 @@ async function poll(){
   $('#run').disabled=d.running; $('#stop').disabled=!d.running;
   $('#run').firstElementChild.outerHTML=d.running?'<i class="spin"></i>':'<svg><use href="#i-play"/></svg>';
   if(d.running){setStatus('running','Running');wasRunning=true;timer=setTimeout(poll,1000)}
-  else if(wasRunning){const bad=d.code!==0;setStatus(bad?'bad':'ok',bad?'Finished with errors':'Finished');wasRunning=false}
+  else if(wasRunning){const bad=d.code!==0;setStatus(d.code===130?'idle':bad?'bad':'ok',d.code===130?'Stopped':bad?'Finished with errors':'Finished');wasRunning=false}
 }
+$('#lang').onchange=e=>setLang(e.target.value);
+applyLang(); paintTheme(); setStatus('idle','Idle');
 poll();
 </script>

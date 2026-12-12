@@ -33,10 +33,11 @@ SETTINGS = {
     "chunk_size": 500,  # save to Azure every N records
     "pause_seconds": 2,  # wait before each ERP request
     "limit_wait_minutes": 0,  # on "maximum 26 connections": 0 = stop at once; e.g. 3 = wait 3 min, retry (3x)
-    "push_databricks": False,  # True = after saving to Azure, also merge those tables into Databricks (databricks_load.py's settings apply)
+    "push_databricks": True,  # True = after saving to Azure, also merge those tables into Databricks (databricks_load.py's settings apply). False = Azure only
     "full_refresh": False,  # True = re-fetch everything in the period even if unchanged
     "recheck_days": 0,  # also re-fetch lines of orders dated in the last N days, even if their header
-    # looks unchanged (catches line-only edits). Costs 1 ERP call per order: ~275/day
+    # looks unchanged (catches line-only edits). Costs 1 ERP call per order: ~275/day. A period that reaches
+    # those days is widened to start N days ago
     "history_start": "auto",  # first date for a full-history load (YYYY-MM-DD or auto)
     "delete_guard_pct": 90,  # skip deletes if the ERP returns < this % of the stored records in the scanned dates
     # Azure Data Lake Storage Gen2 (sign in first with:  az login)
@@ -716,6 +717,19 @@ def take_lock(storage, cfg, endpoint):
     return path
 
 
+def take_locks(storage, cfg, endpoints):
+    """Lock several tables, or none: if one is busy, the ones already taken are released and the error is raised."""
+    taken = []
+    try:
+        for e in endpoints:
+            taken.append(take_lock(storage, cfg, e))
+    except BaseException:
+        for p in taken:
+            release_lock(storage, p)
+        raise
+    return taken
+
+
 def release_lock(storage, path):
     if storage.exists(path):  # merge already removed it when the run finished
         storage.delete(path)
@@ -924,6 +938,13 @@ def _sync_module(client, storage, catalog, endpoint, cfg):
     window = bool(has_date and (d_from or d_to))
     if window:
         start, end = d_from or d_to, d_to or d_from
+        recheck = int(cfg.get("recheck_days") or 0)
+        since = parse_day("today") - dt.timedelta(days=recheck)
+        if recheck and end >= since and start > since:  # the recent days must be listed too, or there is nothing to re-check
+            print(f"   {endpoint}: period widened to start {since}: the last {recheck} days are re-checked", flush=True)
+            start = since
+        elif recheck and end < since:
+            print(f"   {endpoint}: re-check skipped: the period ends before the last {recheck} days", flush=True)
         print(
             f"   {endpoint}: PERIOD {start} to {end} only (nothing outside it is read, changed or deleted)",
             flush=True,
@@ -973,6 +994,8 @@ def _sync_module(client, storage, catalog, endpoint, cfg):
     )
     if warn:
         stats["warnings"].append(warn)
+    if not has_date and int(cfg.get("recheck_days") or 0) > 0:
+        print(f"   {endpoint}: re-check skipped: this table has no dates", flush=True)
     if has_date and int(cfg.get("recheck_days") or 0) > 0:
         since = (
             parse_day("today") - dt.timedelta(days=int(cfg["recheck_days"]))
@@ -1226,7 +1249,7 @@ def main(cfg=SETTINGS):
     if cfg.get("push_databricks") and ok:
         try:
             push_databricks(cfg, storage, catalog, ok)
-        except Exception as e:  # noqa: BLE001 - the Azure part is already saved: report, do not hide it
+        except (Exception, SystemExit) as e:  # noqa: BLE001 - the Azure part is already saved: report (also a missing token, which exits), do not hide it
             print(f"Databricks push FAILED: {type(e).__name__}: {str(e)[:500]}")
             failures.append("databricks push")
     if failures:

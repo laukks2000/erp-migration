@@ -86,7 +86,12 @@ def conn(raw):
 
 
 def start(job, cfg):
-    code = f"import signal,sys,json,{JOBS[job].__name__} as m; signal.signal(signal.SIGINT, signal.default_int_handler); m.main({{**m.SETTINGS, **json.loads(sys.argv[1])}})"
+    # Stop = SIGINT. The job's own `finally` blocks run (erp_sync releases its Azure lock), then we leave at once:
+    # without os._exit Python waits for the busy worker threads and Stop would look dead for minutes.
+    code = (f"import os,signal,sys,json,{JOBS[job].__name__} as m\n"
+            "signal.signal(signal.SIGINT, signal.default_int_handler)\n"  # a launcher in the background hands us SIGINT ignored
+            "try: m.main({**m.SETTINGS, **json.loads(sys.argv[1])})\n"
+            "except KeyboardInterrupt: print('\\nStopped.', flush=True); os._exit(130)")
     p = subprocess.Popen(
         [sys.executable, "-u", "-c", code, json.dumps(cfg)],
         cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -128,7 +133,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/":
             self.send((HERE / "app.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/config":
-            self.send({"settings": es.SETTINGS, "dbx": dl.SETTINGS, "modules": CATALOG})
+            self.send({"settings": es.SETTINGS, "dbx": dl.SETTINGS, "modules": CATALOG, "today": es.parse_day("today").isoformat()})
         elif self.path.startswith("/api/log"):
             n = self.path.partition("from=")[2]
             n = int(n) if n.isdigit() else 0
@@ -172,6 +177,29 @@ class H(BaseHTTPRequestHandler):
         pass
 
 
+def _stop_test():
+    """Stop must end a job whose worker threads are busy, fast, with exit code 130 (it broke twice before this test)."""
+    import os, tempfile, time, types
+    d = tempfile.mkdtemp()
+    Path(d, "stopjob.py").write_text(
+        "import time\nfrom concurrent.futures import ThreadPoolExecutor\nSETTINGS = {}\n"
+        "def main(cfg):\n    print('ready', flush=True)\n"
+        "    list(ThreadPoolExecutor(2).map(lambda i: time.sleep(30), range(4)))\n")
+    sys.path.insert(0, d)
+    os.environ["PYTHONPATH"] = d  # the job runs in a child process
+    import stopjob
+    JOBS["stopjob"] = stopjob
+    start("stopjob", {})
+    t = time.time()
+    while not any("ready" in l for l in RUN["log"]) and time.time() - t < 15:
+        time.sleep(0.1)
+    RUN["proc"].send_signal(signal.SIGINT)
+    stopped = RUN["done"].wait(5)
+    RUN["proc"].kill()  # a failed test must not leave the 30 s job behind
+    assert stopped and RUN["code"] == 130, ("Stop did not end the job", RUN["code"], RUN["log"][-3:])
+    del JOBS["stopjob"]
+
+
 def _selftest():
     ok = lambda job, raw: clean(job, raw)
     def bad(job, raw):
@@ -187,11 +215,12 @@ def _selftest():
     assert bad("erp_sync", {"mode": "sync", "modules": " "}) and not bad("erp_sync", {"mode": "check", "modules": ""})
     assert bad("erp_sync", {"mode": "sync", "modules": "customer", "push_databricks": True, "host": "evil.example.com"})
     assert ok("erp_sync", {"mode": "sync", "modules": "customer", "push_databricks": True})["catalog"] == dl.SETTINGS["catalog"]
-    assert "catalog" not in ok("erp_sync", {"mode": "sync", "modules": "customer", "host": "evil.example.com"})  # not pushing: host unused
+    assert "catalog" not in ok("erp_sync", {"mode": "sync", "modules": "customer", "push_databricks": False, "host": "evil.example.com"})  # not pushing: host unused
     assert bad("erp_sync", {"mode": "x"}) and bad("erp_sync", {"max_workers": -1}) and bad("erp_sync", {"max_workers": 0}) and bad("erp_sync", {"max_workers": 500}) and bad("erp_sync", {"delete_guard_pct": 0}) and bad("erp_sync", {"date_from": "bad"})
     assert ok("databricks", {"modules": "salesorder"})["only"] == "salesorder,salesorder_sdsdocdetail"
     assert ok("databricks", {"modules": "ALL"})["only"] == ""
     assert not running()  # nothing started yet
+    _stop_test()
     print("selftest OK")
 
 

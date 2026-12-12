@@ -10,7 +10,9 @@ schema. Per table, matching rows by key:
                                      GUARD of the table's rows. A short or damaged file deletes nothing.
 Keys: the catalog key for header tables; dtlkey or autokey for line tables. A line table with neither (serial numbers,
 knock-offs, currency rates) is replaced as a whole, or per parent when the guard stops the deletes.
-Stops with an error while erp_sync.py or firebird_merge.py is running (a RUNNING file under <source>/_staging/).
+Locks: the same per-table RUNNING file erp_sync.py uses (<source>/_staging/<table>/RUNNING). A push locks only the
+tables it loads and unlocks them when it ends, so two computers can push different tables at the same time, while a
+sync and a push of one table (or two pushes of it) wait for each other. A lock older than 24 h is treated as dead.
 Columns the table does not have (e.g. `changed`) are ignored. Undo: DESCRIBE HISTORY <table>, then RESTORE TABLE.
 Only the top-level erp_raw/*.parquet files are read: _backup/, _staging/ and firebird/ are skipped.
 
@@ -24,8 +26,10 @@ Run it on Databricks compute (the SQL warehouse cannot run PySpark):
 Do not run it while erp_sync.py or firebird_merge.py is writing the same files.
 """
 
+import datetime as dt
 import json
 import os
+import re
 import sys
 
 SETTINGS = {
@@ -40,13 +44,18 @@ SETTINGS = {
 GUARD = 0.9  # shortcut: one fixed share for every table; make it a setting if a table legitimately shrinks more
 
 
+def should_prune(n_src, n_tgt):
+    """May rows missing from the file be deleted from the table? Only if the file still looks complete."""
+    return n_tgt == 0 or n_src >= n_tgt * GUARD
+
+
 def merge_one(spark, tgt, path, header_key):
     """MERGE one erp_raw file into its Delta table `tgt`. Returns a short text for the report."""
     df = spark.read.parquet(path)
     src = df.select(*[c for c in spark.table(tgt).columns if c in df.columns])  # the table's own columns only
     src.createOrReplaceTempView("erp_src")
     n_src, n_tgt = src.count(), spark.table(tgt).count()
-    prune = n_tgt == 0 or n_src >= n_tgt * GUARD  # the file looks complete: rows missing from it are really gone
+    prune = should_prune(n_src, n_tgt)  # the file looks complete: rows missing from it are really gone
     note = "" if prune else f"; deletes skipped, file has {n_src:,} of {n_tgt:,} rows"
     key = header_key or next((k for k in ("dtlkey", "autokey") if k in src.columns), None)
     if key is None:  # line table without a row id
@@ -67,24 +76,43 @@ def merge_one(spark, tgt, path, header_key):
     return f"updated {r['num_updated_rows']:,}, inserted {r['num_inserted_rows']:,}, deleted {r['num_deleted_rows']:,}" + note
 
 
-def running_now(spark, source):
-    """Paths of the RUNNING files erp_sync.py / firebird_merge.py leave while they write a table."""
+LOCK_MAX_HOURS = 24  # same as erp_sync.LOCK_MAX_AGE: an older lock belongs to a run that crashed
+
+
+def fresh_locks(items, want, now=None):
+    """Lock paths from (path, file bytes) pairs that block loading `want` (empty = all tables): not dead, and on one of the tables."""
+    now, out = now or dt.datetime.now(dt.UTC), []
+    for path, content in items:
+        endpoint = path.rsplit("/", 2)[1]  # .../_staging/<endpoint>/RUNNING; endpoint = the ERP table the lock is for
+        try:
+            if now - dt.datetime.fromisoformat(json.loads(bytes(content))["since"]) > dt.timedelta(hours=LOCK_MAX_HOURS):
+                continue
+        except (ValueError, KeyError, TypeError):
+            pass  # unreadable lock: assume it is alive
+        if not want or any(t == endpoint or t.startswith(endpoint + "_") for t in want):
+            out.append(path)
+    return sorted(out)
+
+
+def running_now(spark, source, want=()):
+    """Paths of the live RUNNING locks that erp_sync.py, firebird_merge.py or another push hold on the tables in `want`."""
     from pyspark.errors import AnalysisException
 
     try:
-        return sorted(r.path for r in spark.read.format("binaryFile").load(source + "/_staging/*/RUNNING").select("path").collect())
+        rows = spark.read.format("binaryFile").load(source + "/_staging/*/RUNNING").select("path", "content").collect()
     except AnalysisException:  # nothing matches: no _staging folder, or no run in progress
         return []
+    return fresh_locks([(r.path, r.content) for r in rows], want)
 
 
-def load(spark, cfg=SETTINGS):
+def load(spark, cfg=SETTINGS, check_locks=True):
     here = os.path.dirname(os.path.abspath(globals().get("__file__", "x")))  # no __file__ in a notebook: use its folder
     with open(os.path.join(here, "erp_catalog.json")) as f:
         header_key = {m["table"]: m["key"] for m in json.load(f).values()}
-    busy = running_now(spark, cfg["source"])
-    if busy:
-        raise RuntimeError(f"A sync is still writing these tables: {busy}. Wait for it, or delete the RUNNING file if it crashed.")
     want = {t.strip() for t in cfg["only"].split(",") if t.strip()}
+    busy = running_now(spark, cfg["source"], want) if check_locks else []  # main() has locked its own tables already
+    if busy:
+        raise RuntimeError(f"These tables are locked by a sync or another push: {busy}. Wait for it, or delete the RUNNING file if it crashed.")
     # binaryFile only lists the files here; "*.parquet" does not descend into _backup/ or firebird/
     files = spark.read.format("binaryFile").load(cfg["source"] + "/*.parquet").select("path").collect()
     failed, done = [], 0
@@ -106,14 +134,34 @@ def load(spark, cfg=SETTINGS):
         raise RuntimeError(f"Failed: {failed}")  # makes a Databricks job show as failed
 
 
+def lock_targets(cfg, catalog):
+    """(erp_sync-style cfg for the storage, ERP tables to lock) for the tables this push will load."""
+    m = re.fullmatch(r"abfss://([^@/]+)@([^./]+)\.dfs\.core\.windows\.net/(.+)", cfg["source"].rstrip("/"))
+    if not m:
+        sys.exit("source must look like abfss://<container>@<account>.dfs.core.windows.net/<folder>")
+    owner = {t: e for e, c in catalog.items() for t in [c["table"], *(k["table"] for k in c["children"].values())]}
+    want = {t.strip() for t in cfg["only"].split(",") if t.strip()}
+    endpoints = {owner[t] for t in want if t in owner} if want else {e for e, c in catalog.items() if c["kind"] != "report"}
+    return {"container": m[1], "storage_account": m[2], "base_path": m[3]}, sorted(endpoints)
+
+
 def main(cfg=SETTINGS):
     import keyring
     from databricks.connect import DatabricksSession  # not needed inside a notebook: use load(spark) there
 
+    import erp_sync as es  # only on a computer: the lock is a file in Azure, taken with your az login
+
     token = keyring.get_password("databricks", "token")
     if not token:
         sys.exit("Databricks token not found in Keychain (service 'databricks', name 'token'). See the top of this file.")
-    load(DatabricksSession.builder.remote(host=f"https://{cfg['host']}", token=token, serverless=True).getOrCreate(), cfg)
+    es_cfg, endpoints = lock_targets(cfg, es.load_catalog())
+    storage = es.azure_storage(es_cfg)
+    locks = es.take_locks(storage, es_cfg, endpoints)  # refuses if a sync or another push holds one of these tables
+    try:
+        load(DatabricksSession.builder.remote(host=f"https://{cfg['host']}", token=token, serverless=True).getOrCreate(), cfg, check_locks=False)
+    finally:
+        for p in locks:
+            es.release_lock(storage, p)
 
 
 if __name__ == "__main__":
