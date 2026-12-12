@@ -552,7 +552,7 @@ const I18N={
  "Start sync": "Mulakan sync",
  "Start this run?": "Mulakan proses ini?",
  "Start": "Mula",
- "The app closes. Start it again with: uv run python app.py": "Aplikasi akan ditutup. Mulakan semula dengan: uv run python app.py",
+ "The app closes. Start it again with: uv run python engine/app.py": "Aplikasi akan ditutup. Mulakan semula dengan: uv run python engine/app.py",
  "A run is in progress. It is stopped first, then the app closes.": "Satu proses sedang berjalan. Ia dihentikan dahulu, kemudian aplikasi ditutup."
 },
  zh:{
@@ -704,7 +704,7 @@ const I18N={
  "Start sync": "开始同步",
  "Start this run?": "开始此次任务？",
  "Start": "开始",
- "The app closes. Start it again with: uv run python app.py": "应用将关闭。重新启动请运行：uv run python app.py",
+ "The app closes. Start it again with: uv run python engine/app.py": "应用将关闭。重新启动请运行：uv run python engine/app.py",
  "A run is in progress. It is stopped first, then the app closes.": "有任务正在运行。会先停止它，然后关闭应用。"
 }
 };
@@ -904,7 +904,7 @@ async function go(){
 $('#stop').onclick=async()=>{await fetch('/api/stop',{method:'POST'});setStatus('running','Stopping');$('#stop').disabled=true};
 // quit sheet: asks first; a run in progress is stopped by the server before it closes
 $('#quit').onclick=()=>{
-  $('#qmsg').textContent=T($('#stop').disabled?'The app closes. Start it again with: uv run python app.py':'A run is in progress. It is stopped first, then the app closes.');
+  $('#qmsg').textContent=T($('#stop').disabled?'The app closes. Start it again with: uv run python engine/app.py':'A run is in progress. It is stopped first, then the app closes.');
   $('#qm').hidden=false; $('#qno').focus();
 };
 $('#qno').onclick=()=>{$('#qm').hidden=true;$('#quit').focus()};
