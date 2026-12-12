@@ -1,13 +1,17 @@
 """Offline checks for erp_sync.py: retry of a non-JSON reply, and deletes inside the scanned window.
 
-Run:  uv run python test_erp_sync.py      (no ERP or Azure access needed)
+Run:  uv run python engine/tests/test_local.py      (no ERP or Azure access needed)
 """
 
 import datetime as dt
 import json
+import sys
 import tempfile
+from pathlib import Path
 
 import pyarrow as pa
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the engine modules are flat in engine/
 
 import erp_sync as es
 
