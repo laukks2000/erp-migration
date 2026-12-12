@@ -19,8 +19,6 @@ engine runs by hand on one Mac, and the control center portal saves settings tha
 
 ```
 SQL Account ERP --(HTTP GET only)--> erp_sync.py --> Parquet on ADLS Gen2 (erp_raw/) --> databricks_load.py --> Delta tables
-                                                        ^
-                              Firebird dump parts --> firebird_merge.py
 
 Browser --> Netlify (airpc.my) --/api/*--> Azure Web App --> Azure SQL        (no link to the engine above)
 ```

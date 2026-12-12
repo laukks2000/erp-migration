@@ -4,7 +4,7 @@ The tables in <catalog>.<schema> are shared with other notebooks, so this never 
 schema. Per table, matching rows by key:
   * row not in the table          -> inserted
   * row in both, file row NEWER   -> updated (file _synced_at > table _synced_at). Rows with a NULL _row_hash (they
-                                     came from Firebird, see firebird_merge.py) never overwrite an existing row.
+                                     came from the one-time Firebird import) never overwrite an existing row.
   * row in both, otherwise        -> left alone, so a re-run changes nothing and creates no duplicates
   * row in the table, not in file -> deleted (erp_sync.py removed it), but only when the file still holds at least
                                      GUARD of the table's rows. A short or damaged file deletes nothing.
@@ -25,7 +25,7 @@ Run it on Databricks compute (the SQL warehouse cannot run PySpark):
     at the prompt (no quotes, nothing lands in shell history):
         uv run python -c "import keyring, getpass; keyring.set_password('databricks', 'token', getpass.getpass())"
     Never put the token in this file.
-Do not run it while erp_sync.py or firebird_merge.py is writing the same files.
+Do not run it while erp_sync.py is writing the same files.
 """
 
 import argparse
@@ -98,7 +98,7 @@ def fresh_locks(items, want, now=None):
 
 
 def running_now(spark, source, want=()):
-    """Paths of the live RUNNING locks that erp_sync.py, firebird_merge.py or another push hold on the tables in `want`."""
+    """Paths of the live RUNNING locks that erp_sync.py or another push hold on the tables in `want`."""
     from pyspark.errors import AnalysisException
 
     try:

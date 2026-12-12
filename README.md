@@ -45,19 +45,10 @@ uv run python engine/erp_sync.py --customer ninamaju
 | `"sync"` | Copies data. This is what the file is set to now |
 
 Check `modules`, `date_from`, `date_to` and `push_databricks` in the same block before a sync. With `push_databricks`
-on (the default) it runs step 3 for the synced tables as soon as the files are saved. For a long run, put
+on (the default) it runs step 2 for the synced tables as soon as the files are saved. For a long run, put
 `caffeinate -i` in front so the Mac stays awake.
 
-### 2. Firebird history (`firebird_merge.py`)
-
-Adds history from a full Firebird dump (`erp_raw/firebird/parts/`) to the files.
-
-```bash
-uv run python engine/firebird_merge.py --customer ninamaju           # dry run: reads Azure, writes nothing
-uv run python engine/firebird_merge.py --customer ninamaju --apply   # writes
-```
-
-### 3. Azure to Databricks (`databricks_load.py`)
+### 2. Azure to Databricks (`databricks_load.py`)
 
 Merges the `erp_raw` files into the Delta tables. It inserts new rows, updates newer ones, and deletes rows that left
 the file (only if the file still has 90% of the table).
@@ -72,7 +63,7 @@ uv run --extra databricks python engine/databricks_load.py --customer ninamaju
 uv run python engine/app.py   # then open http://127.0.0.1:8765
 ```
 
-It runs steps 1 and 3 with a form instead of editing `SETTINGS`, always for the default customer. It listens on this
+It runs steps 1 and 2 with a form instead of editing `SETTINGS`, always for the default customer. It listens on this
 Mac only and has no login. The language picker (top right) switches between English, Bahasa Melayu and 中文; the job log
 lines stay in English.
 
@@ -85,7 +76,6 @@ that reports it is full, ends every task and skips that push. Each task holds it
 
 ```bash
 uv run python engine/tests/test_local.py
-uv run python engine/firebird_merge.py selftest
 uv run python engine/app.py selftest
 (cd control-center && node --test tests/workspace.test.cjs)   # Node 20+; more in control-center/README.md
 ```

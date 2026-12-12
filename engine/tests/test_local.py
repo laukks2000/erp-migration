@@ -123,18 +123,11 @@ print("locks OK")
 
 # ---- customer config and command line: nothing here touches the network
 import customer
-import firebird_merge as fm
 
 assert es.cli([]) == es.cli(["--customer", "ninamaju"])
 assert es.cli([])["storage_account"] == "ninamaju" and es.cli([])["catalog"] == dl.SETTINGS["catalog"]
 assert es.cli([])["modules"] == es.SETTINGS["modules"]                  # customer.json's "modules" must not replace the ERP tables
 assert dl.cli([])["source"] == "abfss://erp@ninamaju.dfs.core.windows.net/erp_raw"
-assert fm.cli([])[1]["apply"] is False and fm.cli(["--apply"])[1]["apply"] is True and fm.cli(["selftest"])[0]
-for bad in (["apply"], ["--app"]):                                       # only the full --apply writes
-    try:
-        fm.cli(bad); raise AssertionError(bad)
-    except SystemExit:
-        pass
 for name in ("nobody", "../ninamaju"):
     try:
         customer.load(name); raise AssertionError(name)

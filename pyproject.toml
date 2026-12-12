@@ -7,7 +7,6 @@ requires-python = ">=3.12"
 dependencies = [
     "azure-identity>=1.27.1",
     "azure-storage-file-datalake>=12.26.1",
-    "firebirdsql>=1.5.1",
     "keyring>=25.7.0",
     "pyarrow>=26.0.1",
     "requests>=2.34.2",

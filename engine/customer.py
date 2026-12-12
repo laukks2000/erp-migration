@@ -22,7 +22,7 @@ def load(name=DEFAULT):
 
 
 def sync_settings(name=DEFAULT):
-    """The values erp_sync.py and firebird_merge.py take into their SETTINGS."""
+    """The values erp_sync.py takes into its SETTINGS."""
     c = load(name)
     return {k: c[k] for k in SYNC_KEYS}
 
