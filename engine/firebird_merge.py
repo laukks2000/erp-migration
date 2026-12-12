@@ -18,19 +18,20 @@ How duplicates are avoided: by KEY, never by _row_hash.
 Cost to know: a full-history erp_sync run refetches every Firebird-origin header (1 ERP call each). Daily
 windowed runs only touch the days they cover.
 
-Run:   uv run --with pyarrow --with requests --with azure-identity --with azure-storage-file-datalake --with keyring \
-           python firebird_merge.py            (dry run: reads Azure, writes nothing, prints what it would add)
-       add the word `apply` to write:  python firebird_merge.py apply
-       `python firebird_merge.py selftest` runs the offline check.
+Run:   uv run python engine/firebird_merge.py --customer ninamaju          (dry run: reads Azure, writes nothing,
+                                                                          prints what it would add)
+       add `--apply` to write:  uv run python engine/firebird_merge.py --customer ninamaju --apply
+       `uv run python engine/firebird_merge.py selftest` runs the offline check.
 """
 
+import argparse
 import collections
 import datetime as dt
-import sys
 
 import pyarrow as pa
 import pyarrow.compute as pc
 
+import customer
 import erp_sync as es
 
 SETTINGS = dict(es.SETTINGS, apply=False)  # same storage_account / container / base_path as erp_sync.py
@@ -268,5 +269,17 @@ def _selftest():
     print("selftest OK")
 
 
+def cli(argv=None):
+    """Command line -> (run the selftest?, settings for main())."""
+    p = argparse.ArgumentParser(description="Firebird parts -> erp_raw tables. Dry run unless --apply is given.",
+                                allow_abbrev=False)
+    p.add_argument("command", nargs="?", choices=["selftest"], help="run the offline check")
+    p.add_argument("--customer", default=customer.DEFAULT, help="folder name under customers/ (default: %(default)s)")
+    p.add_argument("--apply", action="store_true", help="write to Azure (without it nothing is written)")
+    a = p.parse_args(argv)
+    return a.command == "selftest", dict(SETTINGS, **customer.sync_settings(a.customer), apply=a.apply)
+
+
 if __name__ == "__main__":
-    _selftest() if "selftest" in sys.argv else main(dict(SETTINGS, apply="apply" in sys.argv))
+    selftest, cfg = cli()
+    _selftest() if selftest else main(cfg)

@@ -17,8 +17,10 @@ Columns the table does not have (e.g. `changed`) are ignored. Undo: DESCRIBE HIS
 Only the top-level erp_raw/*.parquet files are read: _backup/, _staging/ and firebird/ are skipped.
 
 Run it on Databricks compute (the SQL warehouse cannot run PySpark):
-  * notebook or job: upload this file and erp_catalog.json together, then call load(spark)
-  * from your Mac with Databricks Connect (serverless): `python databricks_load.py`. The token is read from the
+  * notebook or job: upload this file, customer.py, erp_catalog.json and the customer's customer.json together, then
+    call load(spark)
+  * from your Mac with Databricks Connect (serverless):
+    `uv run --extra databricks python engine/databricks_load.py --customer ninamaju`. The token is read from the
     macOS Keychain (service "databricks", name "token"), like the ERP keys in erp_sync.py. Store it once, typing it
     at the prompt (no quotes, nothing lands in shell history):
         uv run python -c "import keyring, getpass; keyring.set_password('databricks', 'token', getpass.getpass())"
@@ -26,18 +28,19 @@ Run it on Databricks compute (the SQL warehouse cannot run PySpark):
 Do not run it while erp_sync.py or firebird_merge.py is writing the same files.
 """
 
+import argparse
 import datetime as dt
 import json
 import os
 import re
 import sys
 
+import customer
+
 SETTINGS = {
-    "source": "abfss://erp@ninamaju.dfs.core.windows.net/erp_raw",  # same account/container/base_path as erp_sync.py
-    "catalog": "dbw_ninamaju_dev",  # Unity Catalog name in this workspace
-    "schema": "erp_raw",
-    "host": "adb-7405607200337928.8.azuredatabricks.net",  # workspace host only (not a secret)
     "only": "",  # "" = every table, or e.g. "customer,currency" to try a few first
+    # source (abfss folder), catalog, schema and host (workspace host, not a secret) come from customers/<name>/customer.json
+    **customer.databricks_settings(),
 }
 
 
@@ -164,5 +167,12 @@ def main(cfg=SETTINGS):
             es.release_lock(storage, p)
 
 
+def cli(argv=None):
+    """Command line -> the settings for main()."""
+    p = argparse.ArgumentParser(description="erp_raw files on Azure -> Delta tables in Databricks.", allow_abbrev=False)
+    p.add_argument("--customer", default=customer.DEFAULT, help="folder name under customers/ (default: %(default)s)")
+    return {**SETTINGS, **customer.databricks_settings(p.parse_args(argv).customer)}
+
+
 if __name__ == "__main__":
-    main()
+    main(cli())

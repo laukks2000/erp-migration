@@ -18,12 +18,13 @@ Extra columns added by this script (all start with "_"):
   headers: _row_hash, _synced_at      line tables: _parent_key, _synced_at
 Everything else is exactly what the ERP returns.
 
-Run:   caffeinate -i uv run python erp_sync.py
+Run:   caffeinate -i uv run python engine/erp_sync.py --customer ninamaju
 Needs: erp_catalog.json next to this file; `az login` done; ERP keys in macOS Keychain.
 """
 
 # ============================================================================ SETTINGS
-# Edit these, save, then run. What you see here is exactly what runs.
+# Edit these, save, then run. Values specific to a customer (storage, ERP API) are not here:
+# they come from customers/<name>/customer.json.
 SETTINGS = {
     "mode": "sync",  # check = test ERP + Azure access, writes only a tiny test file | sync = copy data
     "modules": "salesorder",  # ERP tables: one name, a comma list, or ALL
@@ -40,18 +41,10 @@ SETTINGS = {
     # those days is widened to start N days ago
     "history_start": "auto",  # first date for a full-history load (YYYY-MM-DD or auto)
     "delete_guard_pct": 90,  # skip deletes if the ERP returns < this % of the stored records in the scanned dates
-    # Azure Data Lake Storage Gen2 (sign in first with:  az login)
-    "storage_account": "ninamaju",  # storage account name (lowercase letters/numbers only)
-    "container": "erp",  # container (file system) name
-    "base_path": "erp_raw",  # folder inside the container
-    # ERP API (keys are read from macOS Keychain, service "sqlaccount-api")
-    "keychain_service": "sqlaccount-api",
-    "api_host": "https://api.sql.my",
-    "api_region": "ap-southeast-5",
-    "api_service": "sqlaccount",
 }
 # ============================================================================
 
+import argparse
 import datetime as dt
 import decimal
 import hashlib
@@ -71,6 +64,10 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import requests
+
+import customer
+
+SETTINGS.update(customer.sync_settings())  # default customer; --customer replaces these
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -1150,7 +1147,7 @@ def azure_storage(cfg):
         str(cfg["container"]).strip(),
     )
     if "CHANGE_ME" in (account, container):
-        sys.exit('Set SETTINGS["storage_account"] and SETTINGS["container"] first.')
+        sys.exit("Set storage_account and container in customers/<name>/customer.json first.")
     if not re.fullmatch(r"[a-z0-9]{3,24}", account):
         sys.exit(
             f'storage_account "{account}" is not valid: use only the account NAME (3-24 lowercase letters/numbers), '
@@ -1258,5 +1255,15 @@ def main(cfg=SETTINGS):
         )
 
 
+def cli(argv=None):
+    """Command line -> the settings for main()."""
+    p = argparse.ArgumentParser(description="SQL Account ERP -> Azure. Run settings are in SETTINGS at the top of this file.",
+                                allow_abbrev=False)
+    p.add_argument("--customer", default=customer.DEFAULT, help="folder name under customers/ (default: %(default)s)")
+    name = p.parse_args(argv).customer
+    dbx = customer.databricks_settings(name)  # carried along so that the Databricks push targets the same customer
+    return {**SETTINGS, **customer.sync_settings(name), **{k: dbx[k] for k in ("catalog", "schema", "host")}}
+
+
 if __name__ == "__main__":
-    main()
+    main(cli())

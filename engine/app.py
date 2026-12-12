@@ -1,6 +1,6 @@
 """Web form for erp_sync.py and databricks_load.py settings. Runs on your Mac (it needs your Keychain and `az login`).
 
-Run:   uv run python app.py      then open http://127.0.0.1:8765
+Run:   uv run python engine/app.py      then open http://127.0.0.1:8765
 """
 
 import json
