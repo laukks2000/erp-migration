@@ -285,7 +285,8 @@ def fetch_all(client, path, workers=1, label=None):
     if len(rows) < limit:
         return out
     offset, t0, pages = limit, time.time(), 1
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+    pool, wait = ThreadPoolExecutor(max_workers=max(1, workers)), True
+    try:
         while pages < MAX_PAGES:
             offsets = [offset + i * limit for i in range(max(1, workers))]
             results = list(pool.map(page, offsets))  # keeps offset order
@@ -304,6 +305,11 @@ def fetch_all(client, path, workers=1, label=None):
                     f"   {label}: listed {len(out):,} records ({len(out) / max(time.time() - t0, 1):.0f}/s)",
                     flush=True,
                 )
+    except KeyboardInterrupt:  # Stop: do not wait for requests in flight, the table's lock must be released now
+        wait = False
+        raise
+    finally:
+        pool.shutdown(wait=wait, cancel_futures=True)
     raise ErpApiError(f"{path}: more than {MAX_PAGES} pages, stopping")
 
 

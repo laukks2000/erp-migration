@@ -150,7 +150,11 @@ def pump(p, label="", on_full=None):
         RUN["log"].append(label + line)
         if on_full and line.startswith("STOPPED:"):  # erp_sync: the ERP has no connection left
             on_full(p)
-    return p.wait()
+    code = p.wait()
+    if code == -signal.SIGKILL:
+        RUN["log"].append(label + "WARNING: did not stop within 20 s and was forced to quit. Its lock may be left "
+                          "in Azure; the next run of that table names the file to delete.\n")
+    return code
 
 
 def parallel(cfg):
@@ -240,7 +244,8 @@ class H(BaseHTTPRequestHandler):
             n = self.path.partition("from=")[2]
             n = int(n) if n.isdigit() else 0
             busy, log = running(), RUN["log"]  # read "running" first: if it is False the log is complete
-            self.send({"lines": log[n:], "next": len(log), "running": busy, "code": None if busy else RUN["code"]})
+            self.send({"lines": log[n:], "next": len(log), "running": busy, "code": None if busy else RUN["code"],
+                       "stopping": busy and RUN["stop"].is_set()})
         else:
             self.send({}, code=404)
 
@@ -251,7 +256,8 @@ class H(BaseHTTPRequestHandler):
         with LOCK:
             busy = running()
             if self.path == "/api/stop":
-                if busy:
+                if busy and not RUN["stop"].is_set():
+                    RUN["log"].append("\nStopping ...\n")
                     stop()
                 return self.send({"ok": True})
             if self.path == "/api/quit":
@@ -279,10 +285,11 @@ def _stop_test():
     """Stop must end a job whose worker threads are busy, fast, with exit code 130 (it broke twice before this test)."""
     import os, tempfile, time, types
     d = tempfile.mkdtemp()
-    Path(d, "stopjob.py").write_text(
-        "import time\nfrom concurrent.futures import ThreadPoolExecutor\nSETTINGS = {}\n"
-        "def main(cfg):\n    print('ready', flush=True)\n"
-        "    list(ThreadPoolExecutor(2).map(lambda i: time.sleep(30), range(4)))\n")
+    Path(d, "stopjob.py").write_text(  # the engine's own page listing, with an ERP that stops answering
+        "import time, erp_sync\nSETTINGS = {}\n"
+        "class Slow:\n    def get(self, path, params):\n        if params['offset']: time.sleep(30)\n"
+        "        return {'data': [{}] * 50, 'pagination': {'limit': 50}}\n"
+        "def main(cfg):\n    print('ready', flush=True)\n    erp_sync.fetch_all(Slow(), '/x', 2)\n")
     sys.path.insert(0, d)
     os.environ["PYTHONPATH"] = d  # the job runs in a child process
     import stopjob
@@ -291,6 +298,7 @@ def _stop_test():
     t = time.time()
     while not any("ready" in l for l in RUN["log"]) and time.time() - t < 15:
         time.sleep(0.1)
+    time.sleep(0.5)  # let it get into the requests that hang
     stop()
     stopped = RUN["done"].wait(5)
     RUN["procs"][0].kill()  # a failed test must not leave the 30 s job behind

@@ -22,7 +22,7 @@
   --shadow:0 1px 2px rgb(0 0 0/.4),0 14px 34px -12px rgb(0 0 0/.65);
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-padding-bottom:190px} /* keyboard focus must not land under the Run bar */
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;font-feature-settings:"tnum";-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(40vmax 40vmax at 8% 0%,rgb(15 150 125/.22),transparent 65%),
@@ -79,9 +79,8 @@ main{max-width:1120px;margin:0 auto;padding:14px 20px 48px;display:grid;gap:18px
 form{display:grid;gap:14px;align-content:start}
 section{position:relative;z-index:1;padding:18px;border-radius:22px}
 section.z4{z-index:4} section.z3{z-index:3}
-/* a card's tooltips must paint over the cards below it, so the hovered card comes to the front */
-section:hover,section:focus-within{z-index:10}
-.actions:hover,.actions:focus-within{z-index:11}
+/* the sticky Run bar stays above the cards; a card comes over it only while its list, calendar or tooltip is showing */
+section:has([aria-expanded=true],[data-tip]:hover,[data-tip]:focus-visible){z-index:13}
 header{position:relative;z-index:30}
 /* every heading and field label looks the same: small, light, capitals */
 h2,h3,.lab,summary,.grp{font-size:11.5px;font-weight:500;line-height:1.4;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
@@ -176,7 +175,7 @@ details>div{padding-top:16px}
 details h3{margin:22px 0 12px}
 details h3:first-child{margin-top:0}
 
-.actions{position:sticky;bottom:14px;z-index:2;background:var(--pop);padding:14px;border-radius:24px;display:grid;gap:12px}
+.actions{position:sticky;bottom:14px;z-index:12;background:var(--pop);padding:14px;border-radius:24px;display:grid;gap:12px}
 .summary{margin:0;color:var(--mut);padding:0 4px;font-size:14px}
 .summary b{color:var(--fg);font-weight:600}
 .row{display:flex;gap:10px;align-items:center}
@@ -280,8 +279,8 @@ pre .l-dim{color:var(--mut)}
   <section data-j="erp_sync">
     <h2>Mode</h2>
     <div class="seg" role="radiogroup" aria-label="Mode">
-      <label data-tip="Safe test. Checks the ERP and Azure sign-in and writes one tiny test file."><input type="radio" name="mode" value="check"><span>Check<small>Test access only</small></span></label>
       <label data-tip="Copy the chosen tables to Azure. This writes files."><input type="radio" name="mode" value="sync"><span>Sync<small>Copy data</small></span></label>
+      <label data-tip="Safe test. Checks the ERP and Azure sign-in and writes one tiny test file."><input type="radio" name="mode" value="check"><span>Check<small>Test access only</small></span></label>
     </div>
   </section>
 
@@ -959,9 +958,9 @@ async function poll(){
   const stick=p.scrollTop+p.clientHeight>=p.scrollHeight-24;
   if(d.lines.length)p.insertAdjacentHTML('beforeend',d.lines.join('').split('\n').map((t,i,a)=>i<a.length-1?line(t)+'\n':line(t)).join(''));
   pos=d.next; if(stick)p.scrollTop=p.scrollHeight;
-  $('#run').disabled=d.running; $('#stop').disabled=!d.running;
+  $('#run').disabled=d.running; $('#stop').disabled=!d.running||!!d.stopping;
   $('#run').firstElementChild.outerHTML=d.running?'<i class="spin"></i>':'<svg><use href="#i-play"/></svg>';
-  if(d.running){setStatus('running','Running');wasRunning=true;timer=setTimeout(poll,1000)}
+  if(d.running){setStatus('running',d.stopping?'Stopping':'Running');wasRunning=true;timer=setTimeout(poll,1000)}
   else if(wasRunning){const bad=d.code!==0;setStatus(d.code===130?'idle':bad?'bad':'ok',d.code===130?'Stopped':bad?'Finished with errors':'Finished');wasRunning=false}
 }
 $('#lang').onchange=e=>setLang(e.target.value);
