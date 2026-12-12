@@ -11,3 +11,14 @@ wheels/
 /archive/
 .impeccable/
 /postman_collection.json
+
+# Secrets and local settings
+.env*
+
+# Data files (ERP / Firebird dumps and outputs)
+*.parquet
+*.fdb
+*.fdb.download/
+
+# macOS
+.DS_Store
