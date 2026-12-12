@@ -85,4 +85,5 @@ uv run python engine/app.py selftest
 While a job writes or loads a table it keeps a `RUNNING` file for that table only
 (`erp_raw/_staging/<table>/RUNNING`) and removes it when it ends. Another sync or push of the same table waits (and says
 who holds it). Other tables are not affected, so two computers can work on different tables at once. A lock older than
-24 hours is treated as dead. If a run was killed, delete its `RUNNING` file in Azure.
+24 hours is treated as dead. **Stop** in the web form also removes any lock its job left behind (saved chunks stay). If a
+run was ended any other way (terminal closed, Mac shut down), delete its `RUNNING` file in Azure.

@@ -714,7 +714,7 @@ def take_lock(storage, cfg, endpoint):
     storage.write(
         path,
         json.dumps(
-            {"host": socket.gethostname(), "since": dt.datetime.now(dt.UTC).isoformat()}
+            {"host": socket.gethostname(), "pid": os.getpid(), "since": dt.datetime.now(dt.UTC).isoformat()}
         ).encode(),
     )
     return path
@@ -736,6 +736,23 @@ def take_locks(storage, cfg, endpoints):
 def release_lock(storage, path):
     if storage.exists(path):  # merge already removed it when the run finished
         storage.delete(path)
+
+
+def clear_locks(storage, cfg, pid):
+    """Remove the RUNNING files that process `pid` on this computer left behind; saved chunks stay.
+    Only call once that process has exited. Returns the paths removed."""
+    removed = []
+    for path in storage.list(f"{cfg['base_path']}/_staging"):
+        if not path.endswith("/RUNNING"):
+            continue
+        try:
+            info = json.loads(storage.read(path))
+        except ValueError:  # cannot tell whose it is: leave it
+            continue
+        if (info.get("host"), info.get("pid")) == (socket.gethostname(), pid):
+            storage.delete(path)
+            removed.append(path)
+    return removed
 
 
 def stored_hashes(storage, cfg, spec, norm):

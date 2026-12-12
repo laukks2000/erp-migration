@@ -24,6 +24,7 @@ DATE = re.compile(r"(\d{4}-\d{2}-\d{2}|yesterday|auto)?")
 RUN = {"procs": [], "stop": threading.Event(), "log": [], "done": threading.Event(), "code": None}  # one run at a time
 RUN["done"].set()
 LIMITS = {"max_workers": (1, 10), "delete_guard_pct": (1, 100)}  # guard 0 = no guard
+STOP_GRACE = 20  # seconds a job gets to stop by itself before it is killed
 MAX_CONNECTIONS = 10  # tasks x workers per task; the ERP allows 26, shared with staff
 HOST = re.compile(r"[\w.-]+\.azuredatabricks\.net")  # the token is sent to this host: never anything else
 
@@ -118,6 +119,7 @@ def spawn(job, cfg):
             [sys.executable, "-u", "-c", code, json.dumps(cfg)],
             cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
+        p.job, p.cfg = job, cfg
         RUN["procs"].append(p)
     return p
 
@@ -128,9 +130,9 @@ def interrupt(p):
         return
     p.interrupted = True
     p.send_signal(signal.SIGINT)  # not kill: lets erp_sync release its Azure lock
-    t = threading.Timer(20, lambda: p.poll() is None and p.kill())
+    t = threading.Timer(STOP_GRACE, lambda: p.poll() is None and p.kill())
     t.daemon = True  # a normal thread would keep the app alive up to 20 s after Quit
-    t.start()  # shortcut: stuck in a network call, kill it; the Azure lock then stays until its 24 h timeout
+    t.start()  # stuck in a network call: kill it, and pump() then removes its lock
 
 
 def stop(spare=None):
@@ -140,6 +142,19 @@ def stop(spare=None):
         for p in RUN["procs"]:
             if p is not spare:
                 interrupt(p)
+
+
+def clear_locks(job, cfg, pid):
+    """A stopped job may not have released its table: remove the lock it left. Only call once it has exited."""
+    if job != "databricks" and not (job == "erp_sync" and cfg["mode"] == "sync"):
+        return
+    try:
+        where = dl.lock_targets(cfg, ALL_MODULES)[0] if job == "databricks" else cfg
+        removed = es.clear_locks(es.azure_storage(where), where, pid)
+        RUN["log"] += [f"Removed the lock left in Azure: {path}\n" for path in removed] or ["No lock left behind.\n"]
+    except (Exception, SystemExit) as e:  # azure_storage exits on a bad name
+        RUN["log"].append("WARNING: could not check for a leftover lock (_staging/<table>/RUNNING in Azure): "
+                          f"{type(e).__name__}: {str(e)[:300]}\n")
 
 
 def pump(p, label="", on_full=None):
@@ -152,8 +167,9 @@ def pump(p, label="", on_full=None):
             on_full(p)
     code = p.wait()
     if code == -signal.SIGKILL:
-        RUN["log"].append(label + "WARNING: did not stop within 20 s and was forced to quit. Its lock may be left "
-                          "in Azure; the next run of that table names the file to delete.\n")
+        RUN["log"].append(label + f"WARNING: did not stop within {STOP_GRACE} s and was forced to quit.\n")
+    if RUN["stop"].is_set() or code < 0:  # stopped or killed; done before the page says "Stopped"
+        clear_locks(p.job, p.cfg, p.pid)
     return code
 
 
@@ -222,7 +238,8 @@ def quit_app(server):
         stop()
         if not RUN["done"].wait(30):
             for p in RUN["procs"]:
-                p.kill()  # shortcut: lock stays until erp_sync's stale-lock timeout; chunks resume next run
+                p.kill()
+            RUN["done"].wait(30)  # the lock clean-up runs after the kill
     server.shutdown()
 
 
@@ -356,7 +373,43 @@ def _parallel_test():
     JOBS.update(real)
 
 
+def _lock_test():
+    """A job that has to be killed leaves its lock: Stop removes it, but no saved chunk and nobody else's lock."""
+    global STOP_GRACE
+    import datetime as dt, os, socket, tempfile, time
+    d = tempfile.mkdtemp()
+    Path(d, "lockjob.py").write_text(
+        "import signal, time, erp_sync as es\nSETTINGS = {}\n"
+        "def main(c):\n"
+        "    signal.signal(signal.SIGINT, signal.SIG_IGN)\n"  # a job stuck beyond Stop's reach
+        "    st = es.LocalStorage(c['dir'])\n"
+        "    es.take_lock(st, c, 'customer')\n"
+        "    st.write('b/_staging/customer/1/customer.parquet', b'x')\n"
+        "    print('ready', flush=True)\n    time.sleep(30)\n")
+    sys.path.insert(0, d)
+    os.environ["PYTHONPATH"] = d
+    import lockjob
+    st = es.LocalStorage(d)
+    st.write("b/_staging/supplier/RUNNING", json.dumps(  # another run on this Mac, still going
+        {"host": socket.gethostname(), "since": dt.datetime.now(dt.UTC).isoformat(), "pid": 1}).encode())
+    real, grace, STOP_GRACE = JOBS["erp_sync"], STOP_GRACE, 1
+    JOBS["erp_sync"] = lockjob
+    start("erp_sync", {"mode": "sync", "tasks": 1, "modules": "customer", "base_path": "b", "dir": d})
+    t = time.time()
+    while not any("ready" in l for l in RUN["log"]) and time.time() - t < 15:
+        time.sleep(0.1)
+    stop()
+    ended = RUN["done"].wait(10)
+    JOBS["erp_sync"], STOP_GRACE = real, grace
+    assert ended, RUN["log"]
+    assert not st.exists("b/_staging/customer/RUNNING"), ("the lock was left behind", RUN["log"])
+    assert st.exists("b/_staging/customer/1/customer.parquet") and st.exists("b/_staging/supplier/RUNNING"), RUN["log"]
+
+
 def _selftest():
+    import tempfile
+    azure = es.azure_storage  # the tests must never reach Azure
+    es.azure_storage = lambda cfg: es.LocalStorage(cfg.get("dir") or tempfile.mkdtemp())
     ok = lambda job, raw: clean(job, raw)
     def bad(job, raw):
         try:
@@ -382,6 +435,8 @@ def _selftest():
     assert not running()  # nothing started yet
     _stop_test()
     _parallel_test()
+    _lock_test()
+    es.azure_storage = azure
     print("selftest OK")
 
 
